@@ -62,6 +62,21 @@ body { background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--f-body
 .brand p { margin: 6px 0 0; color: var(--muted); max-width: 60ch; }
 .mode { display: grid; gap: 4px; justify-items: end; }
 .mode .lbl { font: 600 0.72rem var(--f-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.top-ctl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.alpha-btn { display: grid; justify-items: start; gap: 2px; padding: 6px 14px 7px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--ink); cursor: pointer; text-align: left; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
+.alpha-btn .a1 { font: 700 1.15rem/1 var(--f-display); letter-spacing: 0.16em; }
+.alpha-btn .a2 { font: 600 0.64rem/1.2 var(--f-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.alpha-btn:hover:not(:disabled) { border-color: var(--hit); }
+.alpha-btn[aria-pressed="true"] { background: var(--hit); border-color: var(--hit); color: var(--bg); }
+.alpha-btn[aria-pressed="true"] .a2 { color: var(--bg); opacity: 0.85; }
+.brand p.alpha-tag { color: var(--hit); font-weight: 600; }
+.setgroup { display: grid; gap: 14px; }
+.alpha-note { margin: 0; padding: 8px 10px; border-left: 3px solid var(--hit); background: var(--bg); font-size: 0.86rem; }
+#alphaSettings .seg label { min-width: 92px; }
+.seg label small { display: block; margin-top: 1px; font: 600 0.62rem/1.1 var(--f-body); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+.seg input:disabled + label { cursor: not-allowed; }
+.seg input:disabled:not(:checked) + label { opacity: 0.45; }
+.seg input:disabled + label:hover { background: inherit; }
 
 /* Segmented controls */
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); overflow: hidden; }
@@ -196,13 +211,17 @@ tbody tr.fresh td { animation: rowIn 900ms ease-out; }
   <header class="top">
     <div class="brand">
       <h1>Mangonel Lab</h1>
-      <p>A bench-top catapult for design-of-experiments practice. Change six settings, fire, and measure where the ball lands.</p>
+      <p id="stdTag">A bench-top catapult for design-of-experiments practice. Change six settings, fire, and measure where the ball lands.</p>
+      <p id="alphaTag" class="alpha-tag" hidden>Green Belt training set: five factors at two levels, real-world throws, rubber ball.</p>
     </div>
-    <div class="mode">
-      <span class="lbl" id="mode-lbl">Throws</span>
-      <div class="seg" role="radiogroup" aria-labelledby="mode-lbl">
-        <input type="radio" name="mode" id="mode-exact" value="exact" checked><label for="mode-exact">Exact</label>
-        <input type="radio" name="mode" id="mode-real" value="real"><label for="mode-real">Real-world</label>
+    <div class="top-ctl">
+      <button class="alpha-btn" id="alphaBtn" type="button" aria-pressed="false" title="Switch to the Green Belt training set"><span class="a1">ALPHA</span><span class="a2">Green Belt</span></button>
+      <div class="mode">
+        <span class="lbl" id="mode-lbl">Throws</span>
+        <div class="seg" role="radiogroup" aria-labelledby="mode-lbl">
+          <input type="radio" name="mode" id="mode-exact" value="exact" checked><label for="mode-exact">Exact</label>
+          <input type="radio" name="mode" id="mode-real" value="real"><label for="mode-real">Real-world</label>
+        </div>
       </div>
     </div>
   </header>
@@ -218,6 +237,7 @@ tbody tr.fresh td { animation: rowIn 900ms ease-out; }
   <div class="bench">
     <section class="settings panel" aria-labelledby="set-h">
       <h2 id="set-h">Settings</h2>
+      <div id="stdSettings" class="setgroup">
       <div class="field">
         <div class="field-head"><label for="pull">Pull-back angle</label><span class="hint">40° to 100°</span></div>
         <div class="pull-row">
@@ -269,6 +289,8 @@ tbody tr.fresh td { animation: rowIn 900ms ease-out; }
           <input type="radio" name="ball" id="ball-rubber" value="rubber"><label for="ball-rubber">Rubber</label>
         </div>
       </fieldset>
+      </div>
+      <div id="alphaSettings" class="setgroup" hidden></div>
     </section>
 
     <figure class="machine panel">
@@ -308,14 +330,14 @@ tbody tr.fresh td { animation: rowIn 900ms ease-out; }
       <textarea id="copyFallback" hidden readonly aria-label="Run log as tab-separated text"></textarea>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Run</th><th class="r">Pull-back °</th><th class="r">Stop</th><th class="r">Peg</th><th class="r">Hook</th><th class="r">Cup</th><th>Ball</th><th>Mode</th><th class="r">Distance cm</th><th>Note</th></tr></thead>
+          <thead id="logHead"></thead>
           <tbody id="logBody"></tbody>
         </table>
       </div>
     </div>
     <div class="tabpanel" id="panel-chal" role="tabpanel" aria-labelledby="tab-chal" hidden>
       <div class="intro" id="chalIntro">
-        <p>Five targets, placed between 1.0 and 5.6 meters. Change the settings and fire until the ball lands in the cup, within 4.5 cm of its center. Every throw counts, including ones that stall. Fewer throws is better. Try it in Real-world mode once your model is good.</p>
+        <p id="chalIntroText">Five targets, placed between 1.0 and 5.6 meters. Change the settings and fire until the ball lands in the cup, within 4.5 cm of its center. Every throw counts, including ones that stall. Fewer throws is better. Try it in Real-world mode once your model is good.</p>
         <button class="btn primary" id="chalStart" type="button">Start a round</button>
       </div>
       <div id="chalLive" hidden>
@@ -335,7 +357,7 @@ tbody tr.fresh td { animation: rowIn 900ms ease-out; }
     </div>
   </section>
 
-  <section class="notes">
+  <section class="notes" id="notes">
     <div>
       <h2>Running an experiment</h2>
       <ol>
@@ -352,7 +374,7 @@ tbody tr.fresh td { animation: rowIn 900ms ease-out; }
     </div>
   </section>
 
-  <p class="foot">Original simulation. The arm is driven by the energy stored in a stretched rubber band, less what gravity and band losses take back; the ball then flies with air drag until it touches the floor. Bounces after the first touchdown are for show and do not change the measurement.</p>
+  <p class="foot" id="foot">Original simulation. The arm is driven by the energy stored in a stretched rubber band, less what gravity and band losses take back; the ball then flies with air drag until it touches the floor. Bounces after the first touchdown are for show and do not change the measurement.</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -378,8 +400,9 @@ function armPoint(r, betaDeg) {
   const b = betaDeg * D2R;
   return { x: GEOM.pivot.x - r * Math.sin(b), y: GEOM.pivot.y + r * Math.cos(b) };
 }
-function bandLen(s, beta) {
-  const p = armPoint(GEOM.pegR[s.peg - 1], beta), h = GEOM.hook[s.hook - 1];
+// Physics works on resolved geometry g: { pull, stopB, pegR, hook: {x, y}, cupR, ball, k }.
+function bandLen(g, beta) {
+  const p = armPoint(g.pegR, beta), h = g.hook;
   return Math.hypot(p.x - h.x, p.y - h.y);
 }
 function bandEnergy(s, beta, k) {
@@ -389,10 +412,10 @@ function bandEnergy(s, beta, k) {
 function launch(s, noise) {
   const n = noise || { pull: 0, k: 0, angle: 0, cd: 0 };
   const ball = BALLS[s.ball];
-  const rc = GEOM.cupR[s.cup - 1];
-  const bStop = GEOM.stop[s.stop - 1];
+  const rc = s.cupR;
+  const bStop = s.stopB;
   const bPull = s.pull + n.pull;
-  const k = GEOM.band.k * (1 + n.k);
+  const k = (s.k || GEOM.band.k) * (1 + n.k);
   if (bPull <= bStop + 2) return { ok: false, reason: 'pull' };
   const mgr = G * (GEOM.armMass * GEOM.armLen / 2 + (GEOM.cupMass + ball.m) * rc);
   const I = GEOM.armMass * GEOM.armLen ** 2 / 3 + (GEOM.cupMass + ball.m) * rc * rc;
@@ -449,9 +472,34 @@ function shoot(s, realWorld) {
 const $ = (id) => document.getElementById(id);
 const STORE_KEY = 'mangonel-lab-v1';
 const DEFAULTS = { pull: 80, stop: 3, peg: 3, hook: 2, cup: 3, ball: 'plastic' };
+// ALPHA: the Green Belt training set. Five factors at two levels each, real-world throws, rubber ball.
+// Angles are read from the front of the catapult (90 is upright); lengths are millimeters along the arm or up the front post.
+const ALPHA = {
+  k: 170,
+  factors: [
+    { key: 'release', name: 'Release angle', unit: '\u00B0', levels: [140, 185], hint: 'how far the arm is pulled back' },
+    { key: 'fire', name: 'Fire angle', unit: '\u00B0', levels: [90, 110], hint: 'where the stop pin halts the arm' },
+    { key: 'bungee', name: 'Bungee position', unit: ' mm', levels: [130, 200], hint: 'bungee hook on the arm' },
+    { key: 'pin', name: 'Pin elevation', unit: ' mm', levels: [100, 200], hint: 'bungee pin on the front post' },
+    { key: 'cup', name: 'Cup elevation', unit: ' mm', levels: [225, 300], hint: 'cup on the arm' },
+  ],
+};
+const ALPHA_DEFAULT = { release: 1, fire: 1, bungee: 1, pin: 1, cup: 1 };
+const alphaVal = (set, key) => ALPHA.factors.find(f => f.key === key).levels[set[key]];
+function geomOf(set, alpha) {
+  if (alpha) return {
+    pull: alphaVal(set, 'release') - 90, stopB: alphaVal(set, 'fire') - 90, pegR: alphaVal(set, 'bungee') / 1000,
+    hook: { x: 0.28, y: 0.09 + alphaVal(set, 'pin') / 1000 }, cupR: alphaVal(set, 'cup') / 1000, ball: 'rubber', k: ALPHA.k,
+  };
+  return { pull: set.pull, stopB: GEOM.stop[set.stop - 1], pegR: GEOM.pegR[set.peg - 1], hook: GEOM.hook[set.hook - 1], cupR: GEOM.cupR[set.cup - 1], ball: set.ball, k: GEOM.band.k };
+}
 const HIT_CM = 4.5;
 const MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
-const state = { s: { ...DEFAULTS }, mode: 'exact', slowmo: false, runs: [], last: null, challenge: null, busy: false };
+const state = { s: { ...DEFAULTS }, mode: 'exact', slowmo: false, runs: [], last: null, challenge: null, busy: false, alpha: false, as: { ...ALPHA_DEFAULT }, alphaRuns: [] };
+const curSet = () => state.alpha ? state.as : state.s;
+const curGeom = () => geomOf(curSet(), state.alpha);
+const curRuns = () => state.alpha ? state.alphaRuns : state.runs;
+const curMode = () => state.alpha ? 'real' : state.mode;
 const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -484,16 +532,23 @@ function load() {
     if (d.mode === 'real' || d.mode === 'exact') state.mode = d.mode;
     state.slowmo = d.slowmo === true;
     if (Array.isArray(d.runs)) state.runs = d.runs.filter(r => r && typeof r.n === 'number');
+    state.alpha = d.alpha === true;
+    if (d.as && typeof d.as === 'object') for (const f of ALPHA.factors) state.as[f.key] = d.as[f.key] === 0 ? 0 : 1;
+    if (Array.isArray(d.alphaRuns)) state.alphaRuns = d.alphaRuns.filter(r => r && typeof r.n === 'number' && r.lv);
   } catch (e) { /* storage unavailable: start fresh */ }
 }
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ s: state.s, mode: state.mode, slowmo: state.slowmo, runs: state.runs })); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ s: state.s, mode: state.mode, slowmo: state.slowmo, runs: state.runs, alpha: state.alpha, as: state.as, alphaRuns: state.alphaRuns })); } catch (e) { /* ignore */ }
 }
 const modeLabel = (m) => m === 'real' ? 'Real-world' : 'Exact';
 const fmtPull = (p) => Number.isInteger(p) ? String(p) : p.toFixed(1);
 const resultLabel = (r) => r.ok ? 'Landed' : r.reason === 'stall' ? 'Stalled' : r.reason === 'short' ? 'On the frame' : 'No throw';
-const sameSettings = (r, s) => r.pull === s.pull && r.stop === s.stop && r.peg === s.peg && r.hook === s.hook && r.cup === s.cup && r.ball === s.ball;
-const canFire = () => state.s.pull > GEOM.stop[state.s.stop - 1] + 2;
+const sameSettings = (r) => {
+  const s = curSet();
+  if (state.alpha) return !!r.lv && ALPHA.factors.every(f => r.lv[f.key] === s[f.key]);
+  return r.pull === s.pull && r.stop === s.stop && r.peg === s.peg && r.hook === s.hook && r.cup === s.cup && r.ball === s.ball;
+};
+const canFire = () => { const g = curGeom(); return g.pull > g.stopB + 2; };
 
 // ===================== Controls =====================
 function syncControls() {
@@ -501,8 +556,41 @@ function syncControls() {
   $('pull').value = s.pull; $('pullNum').value = s.pull;
   for (const k of ['stop', 'peg', 'hook', 'cup']) { const el = $(`${k}-${s[k]}`); if (el) el.checked = true; }
   $(`ball-${s.ball}`).checked = true;
-  $(`mode-${state.mode}`).checked = true;
+  for (const f of ALPHA.factors) { const el = $(`a-${f.key}-${state.as[f.key]}`); if (el) el.checked = true; }
+  $(`mode-${curMode()}`).checked = true;
   $('slowmo').checked = state.slowmo;
+}
+function buildAlphaSettings() {
+  $('alphaSettings').innerHTML = '<p class="alpha-note">Green Belt set. Each factor has a low and a high level, every throw is real-world, and the ball is the 32 mm rubber ball.</p>'
+    + ALPHA.factors.map(f => `<fieldset class="field"><legend>${f.name} <span class="hint">${f.hint}</span></legend><div class="seg">`
+      + f.levels.map((v, i) => `<input type="radio" name="a-${f.key}" id="a-${f.key}-${i}" value="${i}"><label for="a-${f.key}-${i}">${v}${f.unit}<small>${i ? 'High' : 'Low'}</small></label>`).join('')
+      + '</div></fieldset>').join('');
+}
+function setAlpha(on, initial) {
+  if (state.busy) return;
+  state.alpha = on;
+  if (!initial) { state.challenge = null; save(); }
+  $('alphaBtn').setAttribute('aria-pressed', String(on));
+  $('alphaBtn').title = on ? 'Back to the full catapult' : 'Switch to the Green Belt training set';
+  $('stdSettings').hidden = on; $('alphaSettings').hidden = !on;
+  $('stdTag').hidden = on; $('alphaTag').hidden = !on;
+  $('notes').hidden = on; $('foot').hidden = on;
+  document.querySelectorAll('input[name="mode"]').forEach(el => { el.disabled = on; });
+  $('chalIntroText').textContent = on
+    ? 'Five targets, each a distance that one of the 32 low and high combinations reaches. Pick the combination your model predicts and fire until the ball lands in the cup, within 4.5 cm of its center. Every throw counts, including ones that stall. Fewer throws is better.'
+    : 'Five targets, placed between 1.0 and 5.6 meters. Change the settings and fire until the ball lands in the cup, within 4.5 cm of its center. Every throw counts, including ones that stall. Fewer throws is better. Try it in Real-world mode once your model is good.';
+  syncControls(); snapDisp(); renderModeNote();
+  // Show a demo throw for the active set so the range is never empty
+  state.last = null;
+  if (canFire()) {
+    const g = curGeom(), r = shoot(g, false);
+    state.last = { res: r, s: g, demo: true, run: null, rest: r.path ? buildLanding(r, g, false).pts.slice(-1)[0] : null };
+  }
+  fx.labels = []; fx.parts = []; fx.rings = []; fx.measureT0 = -1e9;
+  if (T3.ok) { redrawTex(T3.tex.prot); layoutHoles3D(); T3.pathRes = undefined; }
+  try { if ((location.hash === '#alpha') !== on) history.replaceState(null, '', location.pathname + location.search + (on ? '#alpha' : '')); } catch (e) { /* ignore */ }
+  renderReadout(false); renderLog(); renderChallenge(); updateStats(); validate();
+  redrawIdle(); kick();
 }
 function onSettingsChange() { save(); validate(); updateStats(); kick(); }
 function bindControls() {
@@ -521,7 +609,10 @@ function bindControls() {
     document.querySelectorAll(`input[name="${k}"]`).forEach(el => el.addEventListener('change', () => { state.s[k] = +el.value; onSettingsChange(); }));
   }
   document.querySelectorAll('input[name="ball"]').forEach(el => el.addEventListener('change', () => { state.s.ball = el.value; onSettingsChange(); }));
-  document.querySelectorAll('input[name="mode"]').forEach(el => el.addEventListener('change', () => { state.mode = el.value; save(); renderModeNote(); updateStats(); }));
+  document.querySelectorAll('input[name="mode"]').forEach(el => el.addEventListener('change', () => { if (state.alpha) return; state.mode = el.value; save(); renderModeNote(); updateStats(); }));
+  document.querySelectorAll('#alphaSettings input[type="radio"]').forEach(el => el.addEventListener('change', () => { state.as[el.name.slice(2)] = +el.value; onSettingsChange(); }));
+  $('alphaBtn').addEventListener('click', () => setAlpha(!state.alpha));
+  window.addEventListener('hashchange', () => { const want = location.hash === '#alpha'; if (want !== state.alpha) setAlpha(want); });
   $('slowmo').addEventListener('change', (e) => { state.slowmo = e.target.checked; save(); });
   $('fire').addEventListener('click', () => fire(1));
   $('fire5').addEventListener('click', () => fire(5));
@@ -548,8 +639,10 @@ function validate() {
   const inChal = state.challenge && !state.challenge.done;
   $('fire5').disabled = !ok || state.busy || !!inChal;
   $('fire5').title = inChal ? 'One throw at a time during the target challenge' : 'Fire five throws at these settings';
+  $('alphaBtn').disabled = state.busy;
 }
 function renderModeNote() {
+  if (state.alpha) { $('modeNote').innerHTML = '<b>Green Belt set:</b> every throw is real-world with the rubber ball, so repeats scatter a little.'; return; }
   $('modeNote').innerHTML = state.mode === 'real'
     ? '<b>Real-world:</b> repeat throws scatter a little, like a real catapult.'
     : '<b>Exact:</b> the same settings always land in the same spot.';
@@ -559,8 +652,8 @@ function renderModeNote() {
 // Displayed machine geometry glides toward the current settings.
 const disp = { armB: 0, stopB: 0, pullB: 0, pegR: 0, cupR: 0, hookY: 0 };
 function dispTargets() {
-  const s = state.s;
-  return { stopB: GEOM.stop[s.stop - 1], pullB: s.pull, pegR: GEOM.pegR[s.peg - 1], cupR: GEOM.cupR[s.cup - 1], hookY: GEOM.hook[s.hook - 1].y, armB: GEOM.stop[s.stop - 1] };
+  const g = curGeom();
+  return { stopB: g.stopB, pullB: g.pull, pegR: g.pegR, cupR: g.cupR, hookY: g.hook.y, armB: g.stopB };
 }
 function snapDisp() { Object.assign(disp, dispTargets()); }
 function stepTweens(dt) {
@@ -622,8 +715,9 @@ function buildLanding(res, s, cup) {
   for (let i = 1; i <= 12; i++) { const tt = tr * i / 12; pts.push({ x: x + vx * tt - 0.5 * dec * tt * tt, y: r, t: t + tt }); }
   return { pts, dur: t + tr };
 }
+// s here is resolved geometry (see geomOf); opt.meta records which set and settings the throw came from.
 function playShot(res, s, mode, opt) {
-  const stopB = GEOM.stop[s.stop - 1];
+  const stopB = s.stopB;
   const cup = hitsCup(res);
   const D = { pull: opt.quick ? 0.3 : 0.7, hold: opt.quick ? 0.06 : 0.28, after: opt.quick ? 0.2 : 0.55 };
   let endB = stopB;
@@ -647,8 +741,8 @@ function playShot(res, s, mode, opt) {
 function commit(sh) {
   if (sh.committed) return;
   sh.committed = true;
-  const run = makeRun(sh.s, sh.res, sh.mode);
-  state.runs.push(run);
+  const run = makeRun(sh.opt.meta, sh.res);
+  (sh.opt.meta.alpha ? state.alphaRuns : state.runs).push(run);
   if (state.challenge && !state.challenge.done) scoreChallenge(run);
   save();
   const c = state.challenge;
@@ -736,18 +830,24 @@ function loop(now) {
 function redrawIdle() { if (raf == null) drawAll(); }
 
 // ===================== Firing =====================
-function makeRun(s, res, mode) {
+function makeRun(meta, res) {
   const c = state.challenge;
   const live = c && !c.done && !c.hit[c.i];
-  return {
-    n: state.runs.length + 1, ...s, mode, ok: res.ok, reason: res.reason || null,
+  const list = meta.alpha ? state.alphaRuns : state.runs;
+  const base = {
+    n: list.length + 1, mode: meta.mode, ok: res.ok, reason: res.reason || null,
     d: res.ok ? Math.round(res.distance * 1000) / 10 : null,
     note: live ? `Target ${c.i + 1} (${c.targets[c.i]} cm)` : '',
   };
+  if (!meta.alpha) return { ...base, ...meta.set };
+  const vals = {};
+  for (const f of ALPHA.factors) vals[f.key] = f.levels[meta.set[f.key]];
+  return { ...base, alpha: true, lv: { ...meta.set }, ...vals };
 }
 function fire(times) {
   if (state.busy || !canFire()) return;
-  const s = { ...state.s }, mode = state.mode;
+  const s = curGeom(), mode = curMode(), meta = { alpha: state.alpha, set: { ...curSet() }, mode };
+  const pullTxt = state.alpha ? `a ${fmtPull(s.pull + 90)}\u00B0 release angle` : `${fmtPull(s.pull)}\u00B0`;
   state.busy = true;
   validate();
   let i = 0;
@@ -756,8 +856,8 @@ function fire(times) {
     i++;
     $('distBox').classList.add('pending');
     $('verdict').hidden = true;
-    $('status').textContent = times > 1 ? `Throw ${i} of ${times}: pulling back to ${fmtPull(s.pull)}\u00B0.` : `Pulling back to ${fmtPull(s.pull)}\u00B0.`;
-    playShot(shoot(s, mode === 'real'), s, mode, { quick: times > 1, onDone: next });
+    $('status').textContent = times > 1 ? `Throw ${i} of ${times}: pulling back to ${pullTxt}.` : `Pulling back to ${pullTxt}.`;
+    playShot(shoot(s, mode === 'real'), s, mode, { quick: times > 1, onDone: next, meta });
   };
   next();
 }
@@ -791,42 +891,65 @@ function renderReadout(countUp) {
   else v.hidden = true;
 }
 function updateStats() {
-  const s = state.s;
-  const ds = state.runs.filter(r => r.ok && r.mode === state.mode && sameSettings(r, s)).map(r => r.d);
+  const mode = curMode();
+  const ds = curRuns().filter(r => r.ok && r.mode === mode && sameSettings(r)).map(r => r.d);
   const n = ds.length;
-  if (!n) { $('stats').textContent = `No logged ${modeLabel(state.mode)} throws at these settings yet.`; return; }
+  if (!n) { $('stats').textContent = `No logged ${modeLabel(mode)} throws at these settings yet.`; return; }
   const mean = ds.reduce((a, b) => a + b, 0) / n;
   const sd = n > 1 ? Math.sqrt(ds.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : 0;
-  $('stats').textContent = `At these settings (${modeLabel(state.mode)}): ${n} throw${n > 1 ? 's' : ''}, mean ${mean.toFixed(1)} cm` + (n > 1 ? `, SD ${sd.toFixed(1)} cm.` : '.');
+  $('stats').textContent = `At these settings (${modeLabel(mode)}): ${n} throw${n > 1 ? 's' : ''}, mean ${mean.toFixed(1)} cm` + (n > 1 ? `, SD ${sd.toFixed(1)} cm.` : '.');
+}
+// Columns of the run log for the active set. dist marks the distance column (shows the result for a no-throw).
+function logColumns() {
+  const ballLabel = (r) => BALLS[r.ball] ? BALLS[r.ball].label : r.ball;
+  if (state.alpha) return [
+    { h: 'Run', x: 'Run', v: r => r.n },
+    ...ALPHA.factors.map(f => ({ h: `${f.name}${f.unit === '\u00B0' ? ' \u00B0' : ' mm'}`, x: `${f.name} (${f.unit === '\u00B0' ? 'deg' : 'mm'})`, r: true, v: r => r[f.key] })),
+    { h: 'Distance cm', x: 'Distance (cm)', r: true, dist: true, v: r => r.ok ? r.d.toFixed(1) : '' },
+    { h: 'Note', x: 'Note', v: r => r.note || '' },
+  ];
+  return [
+    { h: 'Run', x: 'Run', v: r => r.n },
+    { h: 'Pull-back \u00B0', x: 'Pull-back (deg)', r: true, v: r => fmtPull(r.pull) },
+    { h: 'Stop', x: 'Stop pin', r: true, v: r => r.stop },
+    { h: 'Peg', x: 'Band peg', r: true, v: r => r.peg },
+    { h: 'Hook', x: 'Hook', r: true, v: r => r.hook },
+    { h: 'Cup', x: 'Cup', r: true, v: r => r.cup },
+    { h: 'Ball', x: 'Ball', v: ballLabel },
+    { h: 'Mode', x: 'Mode', v: r => modeLabel(r.mode) },
+    { h: 'Distance cm', x: 'Distance (cm)', r: true, dist: true, v: r => r.ok ? r.d.toFixed(1) : '' },
+    { h: 'Note', x: 'Note', v: r => r.note || '' },
+  ];
 }
 function renderLog(highlightNewest) {
-  const body = $('logBody');
-  $('runCount').textContent = state.runs.length;
-  if (!state.runs.length) {
-    body.innerHTML = '<tr class="empty"><td colspan="10">No runs yet. Press Fire and each throw will appear here with its settings.</td></tr>';
+  const body = $('logBody'), runs = curRuns(), cols = logColumns();
+  const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  $('logHead').innerHTML = `<tr>${cols.map(c => `<th${c.r ? ' class="r"' : ''}>${esc(c.h)}</th>`).join('')}</tr>`;
+  $('runCount').textContent = runs.length;
+  if (!runs.length) {
+    body.innerHTML = `<tr class="empty"><td colspan="${cols.length}">No runs yet. Press Fire and each throw will appear here with its settings.</td></tr>`;
     return;
   }
-  const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  body.innerHTML = state.runs.slice().reverse().map((r, i) => `<tr${highlightNewest && i === 0 ? ' class="fresh"' : ''}>
-    <td>${r.n}</td><td class="r">${fmtPull(r.pull)}</td><td class="r">${r.stop}</td><td class="r">${r.peg}</td><td class="r">${r.hook}</td><td class="r">${r.cup}</td>
-    <td>${BALLS[r.ball] ? BALLS[r.ball].label : esc(r.ball)}</td><td>${modeLabel(r.mode)}</td>
-    ${r.ok ? `<td class="r">${r.d.toFixed(1)}</td>` : `<td class="r dud">${resultLabel(r)}</td>`}
-    <td>${esc(r.note || '')}</td></tr>`).join('');
+  body.innerHTML = runs.slice().reverse().map((r, i) => `<tr${highlightNewest && i === 0 ? ' class="fresh"' : ''}>`
+    + cols.map(c => (c.dist && !r.ok) ? `<td class="r dud">${resultLabel(r)}</td>` : `<td${c.r ? ' class="r"' : ''}>${esc(c.v(r))}</td>`).join('')
+    + '</tr>').join('');
 }
 function tsv() {
-  const head = ['Run', 'Pull-back (deg)', 'Stop pin', 'Band peg', 'Hook', 'Cup', 'Ball', 'Mode', 'Distance (cm)', 'Result', 'Note'];
-  const rows = state.runs.map(r => [r.n, r.pull, r.stop, r.peg, r.hook, r.cup, BALLS[r.ball] ? BALLS[r.ball].label : r.ball, modeLabel(r.mode), r.ok ? r.d.toFixed(1) : '', resultLabel(r), r.note || '']);
+  const cols = logColumns();
+  const head = [...cols.filter(c => c.h !== 'Note').map(c => c.x), 'Result', 'Note'];
+  const rows = curRuns().map(r => [...cols.filter(c => c.h !== 'Note').map(c => c.v(r)), resultLabel(r), r.note || '']);
   return [head, ...rows].map(a => a.join('\t')).join('\n');
 }
 function copyLog() {
   const note = $('logNote'), ta = $('copyFallback');
-  if (!state.runs.length) { note.textContent = 'Nothing to copy yet. Fire a few throws first.'; return; }
+  const runs = curRuns();
+  if (!runs.length) { note.textContent = 'Nothing to copy yet. Fire a few throws first.'; return; }
   const text = tsv();
   const fallback = () => { ta.value = text; ta.hidden = false; ta.focus(); ta.select(); note.textContent = 'Your browser blocked the clipboard. The rows are selected below: press Ctrl+C or Cmd+C.'; };
   ta.hidden = true;
   try {
     navigator.clipboard.writeText(text).then(
-      () => { note.textContent = `Copied ${state.runs.length} run${state.runs.length > 1 ? 's' : ''} with a header row. Paste into Excel or Google Sheets.`; },
+      () => { note.textContent = `Copied ${runs.length} run${runs.length > 1 ? 's' : ''} with a header row. Paste into Excel or Google Sheets.`; },
       fallback);
   } catch (e) { fallback(); }
 }
@@ -839,7 +962,8 @@ function clearLog() {
     return;
   }
   clearTimeout(clearTimer); clearTimer = null; btn.textContent = 'Clear log';
-  state.runs = []; save();
+  if (state.alpha) state.alphaRuns = []; else state.runs = [];
+  save();
   $('copyFallback').hidden = true;
   $('logNote').textContent = 'Log cleared. Run numbers start again at 1.';
   renderLog(); updateStats(); kick();
@@ -847,11 +971,22 @@ function clearLog() {
 
 // ===================== Target challenge =====================
 function newTargets() {
+  // In the ALPHA set only 32 combinations exist, so each target is the exact distance of one of them.
+  let pool = null;
+  if (state.alpha) {
+    pool = [];
+    for (let m = 0; m < 32; m++) {
+      const set = {};
+      ALPHA.factors.forEach((f, i) => { set[f.key] = (m >> i) & 1; });
+      const r = shoot(geomOf(set, true), false);
+      if (r.ok) pool.push(Math.round(r.distance * 100));
+    }
+  }
   const t = [];
   let guard = 0;
-  while (t.length < 5 && guard++ < 1000) {
-    const d = Math.round(100 + Math.random() * 460);
-    if (t.every(x => Math.abs(x - d) >= 40)) t.push(d);
+  while (t.length < 5 && guard++ < 2000) {
+    const d = pool ? pool[Math.floor(Math.random() * pool.length)] : Math.round(100 + Math.random() * 460);
+    if (t.every(x => Math.abs(x - d) >= (pool ? 12 : 40))) t.push(d);
   }
   return t;
 }
@@ -924,8 +1059,14 @@ function pathAt(path, t) {
   const a = path[lo], b = path[hi], f = (t - a.t) / ((b.t - a.t) || 1);
   return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, t };
 }
-function geomFromSettings(s) { return { pegR: GEOM.pegR[s.peg - 1], cupR: GEOM.cupR[s.cup - 1], hook: GEOM.hook[s.hook - 1], stopB: GEOM.stop[s.stop - 1], ball: s.ball }; }
-function geomFromDisp() { return { pegR: disp.pegR, cupR: disp.cupR, hook: { x: 0.28, y: disp.hookY }, stopB: disp.stopB, ball: state.s.ball }; }
+function geomFromSettings(g) { return g; }   // a throw already carries resolved geometry
+function geomFromDisp() { return { pegR: disp.pegR, cupR: disp.cupR, hook: { x: 0.28, y: disp.hookY }, stopB: disp.stopB, ball: curGeom().ball }; }
+// Hole positions drilled in the machine for the active set.
+function holeSets() {
+  if (!state.alpha) return { stops: GEOM.stop, pegs: GEOM.pegR, hooks: GEOM.hook.map(h => h.y), cups: GEOM.cupR };
+  const lo = geomOf({ release: 0, fire: 0, bungee: 0, pin: 0, cup: 0 }, true), hi = geomOf({ release: 1, fire: 1, bungee: 1, pin: 1, cup: 1 }, true);
+  return { stops: [lo.stopB, hi.stopB], pegs: [lo.pegR, hi.pegR], hooks: [lo.hook.y, hi.hook.y], cups: [lo.cupR, hi.cupR] };
+}
 function ballInCupPos(g, beta) {
   const br = BALLS[g.ball].d / 2;
   const n = { x: Math.cos(beta * D2R), y: Math.sin(beta * D2R) };
@@ -1013,7 +1154,7 @@ function drawProtractor(ctx, w, h) {
     const long = b % 10 === 0, mid = b % 5 === 0;
     const [x1, y1] = P(0.505, b), [x2, y2] = P(long ? 0.47 : mid ? 0.482 : 0.493, b);
     ctx.lineWidth = long ? 2.4 : 1.2; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    if (long) { const [tx, ty] = P(0.445, b); ctx.fillText(`${b}\u00B0`, tx, ty); }
+    if (long) { const [tx, ty] = P(0.445, b); ctx.fillText(`${state.alpha ? b + 90 : b}\u00B0`, tx, ty); }
   }
 }
 
@@ -1080,10 +1221,11 @@ function init3D() {
   add(cat, new THREE.BoxGeometry(0.115, 0.19, 0.012), M.wood, -0.0175, 0.12, -0.026);
   add(cat, new THREE.BoxGeometry(0.07, 0.11, 0.012), M.wood, 0, 0.08, 0.026);
   alongZ(add(cat, new THREE.CylinderGeometry(0.006, 0.006, 0.08, 18), M.steel, 0, GEOM.pivot.y, 0));
-  GEOM.stop.forEach(b => { const p = armPoint(0.075, b - 13); add(cat, holeGeo, M.hole, p.x, p.y, -0.0198, false).scale.setScalar(0.0045); });
+  T3.holes = {};
+  T3.holes.stop = Array.from({ length: 5 }, () => { const m = add(cat, holeGeo, M.hole, 0, 0, -0.0198, false); m.scale.setScalar(0.0045); return m; });
   T3.stopPin = alongZ(add(cat, new THREE.CylinderGeometry(0.0055, 0.0055, 0.05, 14), M.pin, 0, 0, -0.006));
   add(cat, new THREE.BoxGeometry(0.03, 0.29, 0.05), M.wood, 0.28, 0.17, 0);
-  GEOM.hook.forEach(h => add(cat, holeGeo, M.hole, 0.28, h.y, 0.0252, false).scale.setScalar(0.005));
+  T3.holes.hook = Array.from({ length: 3 }, () => { const m = add(cat, holeGeo, M.hole, 0.28, 0, 0.0252, false); m.scale.setScalar(0.005); return m; });
   T3.hookPin = alongZ(add(cat, new THREE.CylinderGeometry(0.0045, 0.0045, 0.075, 12), M.steel, 0.28, 0.24, 0));
   add(cat, new THREE.RingGeometry(0.06, 0.53, 72, 1, (90 + GEOM.pull.min) * D2R, (GEOM.pull.max - GEOM.pull.min) * D2R), M.prot, 0, GEOM.pivot.y, -0.042, false);
 
@@ -1091,8 +1233,8 @@ function init3D() {
   const armGeo = new THREE.BoxGeometry(0.02, 0.49, 0.022); armGeo.translate(0, 0.215, 0);
   const arm = T3.arm = new THREE.Group(); arm.position.set(GEOM.pivot.x, GEOM.pivot.y, 0); scene.add(arm);
   add(arm, armGeo, M.armWood, 0, 0, 0);
-  GEOM.pegR.forEach(r => add(arm, holeGeo, M.hole, 0, r, 0.0112, false).scale.setScalar(0.0035));
-  GEOM.cupR.forEach(r => add(arm, holeGeo, M.hole, 0, r, 0.0112, false).scale.setScalar(0.0025));
+  T3.holes.peg = Array.from({ length: 5 }, () => { const m = add(arm, holeGeo, M.hole, 0, 0, 0.0112, false); m.scale.setScalar(0.0035); return m; });
+  T3.holes.cup = Array.from({ length: 4 }, () => { const m = add(arm, holeGeo, M.hole, 0, 0, 0.0112, false); m.scale.setScalar(0.0025); return m; });
   T3.pegPin = alongZ(add(arm, new THREE.CylinderGeometry(0.0045, 0.0045, 0.05, 12), M.steel, 0, 0.16, 0));
   const prof = [];
   for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI / 2; prof.push(new THREE.Vector2(R_BOWL * Math.sin(a) + 0.0005, -R_BOWL * Math.cos(a))); }
@@ -1157,8 +1299,16 @@ function init3D() {
 
   bindOrbit();
   applyTheme3D();
+  layoutHoles3D();
   T3.ok = true;
   return true;
+}
+function layoutHoles3D() {
+  const hs = holeSets(), H = T3.holes;
+  H.stop.forEach((m, i) => { const b = hs.stops[i]; m.visible = b != null; if (b != null) { const p = armPoint(0.075, b - 13); m.position.set(p.x, p.y, -0.0198); } });
+  H.hook.forEach((m, i) => { const y = hs.hooks[i]; m.visible = y != null; if (y != null) m.position.y = y; });
+  H.peg.forEach((m, i) => { const r = hs.pegs[i]; m.visible = r != null; if (r != null) m.position.y = r; });
+  H.cup.forEach((m, i) => { const r = hs.cups[i]; m.visible = r != null; if (r != null) m.position.y = r; });
 }
 function applyTheme3D() {
   const M = T3.M;
@@ -1295,7 +1445,7 @@ function render3D(now) {
   setBall(T3.ballR, rb.pos && rb.onRange && !rb.inTarget ? { x: rb.pos.x, y: Math.max(rb.pos.y, br * sc) } : rb.pos, rb.kind, sc);
 
   // Earlier landings
-  const recent = state.runs.filter(r => r.ok).slice(-30);
+  const recent = curRuns().filter(r => r.ok).slice(-30);
   T3.marks.forEach((m, i) => { const r = recent[i]; m.visible = !!r; if (r) { m.position.x = r.d / 100; m.scale.setScalar(0.011 * ann); } });
 
   // Touchdown flag and measuring bar
@@ -1452,7 +1602,7 @@ function drawMachine2D(ctx, P, k, g, o) {
     for (let b = GEOM.pull.min; b <= GEOM.pull.max; b += 5) {
       const long = b % 10 === 0;
       line(armPoint(0.5, b), armPoint(long ? 0.475 : 0.487, b), dpr, C.muted);
-      if (long) { const p = armPoint(0.535, b); const [a, c] = P(p.x, p.y); ctx.fillText(`${b}\u00B0`, a, c); }
+      if (long) { const p = armPoint(0.535, b); const [a, c] = P(p.x, p.y); ctx.fillText(`${state.alpha ? b + 90 : b}\u00B0`, a, c); }
     }
     ctx.restore();
     line({ x: -0.62, y: 0 }, { x: 0.4, y: 0 }, dpr, C.line);
@@ -1460,10 +1610,11 @@ function drawMachine2D(ctx, P, k, g, o) {
   rect(-0.22, 0, 0.34, 0.025);
   rect(-0.025, 0.025, 0.025, pv.y);
   rect(0.265, 0.025, 0.295, 0.315);
-  if (o.detail) GEOM.hook.forEach((h) => dot(h, px(0.005, 1.5), C.panel, C.steel));
+  const hs = holeSets();
+  if (o.detail) hs.hooks.forEach((y) => dot({ x: 0.28, y }, px(0.005, 1.5), C.panel, C.steel));
   dot(g.hook, px(0.007, 2), C.steel, C.steel);
   const pinAt = (b) => armPoint(0.075, b - 13);
-  if (o.detail) GEOM.stop.forEach((b) => dot(pinAt(b), px(0.0045, 1.5), C.wood, C['wood-edge']));
+  if (o.detail) hs.stops.forEach((b) => dot(pinAt(b), px(0.0045, 1.5), C.wood, C['wood-edge']));
   const pin = pinAt(g.stopB);
   if (o.pinFlash > 0) { ctx.save(); ctx.globalAlpha = o.pinFlash; dot(pin, px(0.02 + 0.02 * (1 - o.pinFlash), 4), null, C.tape); ctx.restore(); }
   dot(pin, px(0.0065, 1.5), o.pinFlash > 0.3 ? C.tape : C.steel);
@@ -1485,8 +1636,8 @@ function drawMachine2D(ctx, P, k, g, o) {
   if (o.trail && o.trail.length) o.trail.forEach((b, i) => line(armPoint(-0.03, b), armPoint(GEOM.armLen, b), px(0.02, 2.5), C['wood-edge'], null, 0.1 + 0.08 * i));
   line(armPoint(-0.03, beta), armPoint(GEOM.armLen, beta), px(0.02, 2.5), C['wood-edge']);
   if (o.detail) {
-    GEOM.pegR.forEach((r) => dot(armPoint(r, beta), px(0.004, 1.2), C.wood));
-    GEOM.cupR.forEach((r) => dot(armPoint(r, beta), px(0.0035, 1), C.wood));
+    hs.pegs.forEach((r) => dot(armPoint(r, beta), px(0.004, 1.2), C.wood));
+    hs.cups.forEach((r) => dot(armPoint(r, beta), px(0.0035, 1), C.wood));
   }
   dot(peg, px(0.0065, 1.4), C.steel);
   const br = BALLS[g.ball].d / 2;
@@ -1541,7 +1692,7 @@ function drawRange2D(now) {
   ctx.restore();
   const L = state.last, sh = shot, c = state.challenge;
   ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = C.muted;
-  for (const r of state.runs.filter(r => r.ok).slice(-30)) { const [a] = P(r.d / 100, 0); ctx.beginPath(); ctx.arc(a, floorY - 2.5 * dpr, 2.5 * dpr, 0, Math.PI * 2); ctx.fill(); }
+  for (const r of curRuns().filter(r => r.ok).slice(-30)) { const [a] = P(r.d / 100, 0); ctx.beginPath(); ctx.arc(a, floorY - 2.5 * dpr, 2.5 * dpr, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
   if (L && L.res.ok && !(sh && !sh.committed)) {
     const x = L.res.distance, u = clamp((now - fx.measureT0) / 450, 0, 1);
@@ -1605,19 +1756,13 @@ function drawClose2D() {
 // ===================== Boot =====================
 function start(data) {
   load();
-  if (data && data.challenge && Array.isArray(data.challenge.targets)) state.challenge = data.challenge;
+  if (location.hash === '#alpha') state.alpha = true;
   readColors();
+  buildAlphaSettings();
   bindControls();
-  syncControls();
-  snapDisp();
-  renderModeNote();
-  if (canFire()) {
-    const r = shoot(state.s, false);
-    state.last = { res: r, s: { ...state.s }, demo: true, run: null, rest: null };
-    if (r.path) state.last.rest = buildLanding(r, state.s, false).pts.slice(-1)[0];
-  }
   init3D();
-  renderReadout(false); renderLog(); renderChallenge(); updateStats(); validate();
+  setAlpha(state.alpha, true);
+  if (data && data.challenge && Array.isArray(data.challenge.targets)) { state.challenge = data.challenge; renderChallenge(); validate(); }
   drawAll();
   if (window.ResizeObserver) { const ro = new ResizeObserver(redrawIdle); ro.observe($('range')); ro.observe($('close')); }
   else window.addEventListener('resize', redrawIdle);

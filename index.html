@@ -1,4 +1,4 @@
-<title>Mangonel Lab</title>
+<title>ALPHA Tool</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="A virtual catapult for design-of-experiments practice.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -47,6 +47,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--f-body); }
 .wrap {
   max-width: 1200px; margin: 0 auto;
@@ -210,7 +211,7 @@ tbody tr.fresh td { animation: rowIn 900ms ease-out; }
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <h1>Mangonel Lab</h1>
+      <h1>ALPHA Tool</h1>
       <p id="stdTag">A bench-top catapult for design-of-experiments practice. Change six settings, fire, and measure where the ball lands.</p>
       <p id="alphaTag" class="alpha-tag" hidden>Green Belt training set: five factors at two levels, real-world throws, rubber ball.</p>
     </div>
@@ -532,13 +533,12 @@ function load() {
     if (d.mode === 'real' || d.mode === 'exact') state.mode = d.mode;
     state.slowmo = d.slowmo === true;
     if (Array.isArray(d.runs)) state.runs = d.runs.filter(r => r && typeof r.n === 'number');
-    state.alpha = d.alpha === true;
     if (d.as && typeof d.as === 'object') for (const f of ALPHA.factors) state.as[f.key] = d.as[f.key] === 0 ? 0 : 1;
     if (Array.isArray(d.alphaRuns)) state.alphaRuns = d.alphaRuns.filter(r => r && typeof r.n === 'number' && r.lv);
   } catch (e) { /* storage unavailable: start fresh */ }
 }
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ s: state.s, mode: state.mode, slowmo: state.slowmo, runs: state.runs, alpha: state.alpha, as: state.as, alphaRuns: state.alphaRuns })); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ s: state.s, mode: state.mode, slowmo: state.slowmo, runs: state.runs, as: state.as, alphaRuns: state.alphaRuns })); } catch (e) { /* ignore */ }
 }
 const modeLabel = (m) => m === 'real' ? 'Real-world' : 'Exact';
 const fmtPull = (p) => Number.isInteger(p) ? String(p) : p.toFixed(1);
@@ -588,7 +588,8 @@ function setAlpha(on, initial) {
   }
   fx.labels = []; fx.parts = []; fx.rings = []; fx.measureT0 = -1e9;
   if (T3.ok) { redrawTex(T3.tex.prot); layoutHoles3D(); T3.pathRes = undefined; }
-  try { if ((location.hash === '#alpha') !== on) history.replaceState(null, '', location.pathname + location.search + (on ? '#alpha' : '')); } catch (e) { /* ignore */ }
+  // ALPHA is the default view; #full opens the full catapult
+  try { const want = on ? '#alpha' : '#full'; if (location.hash !== want) history.replaceState(null, '', location.pathname + location.search + want); } catch (e) { /* ignore */ }
   renderReadout(false); renderLog(); renderChallenge(); updateStats(); validate();
   redrawIdle(); kick();
 }
@@ -612,7 +613,7 @@ function bindControls() {
   document.querySelectorAll('input[name="mode"]').forEach(el => el.addEventListener('change', () => { if (state.alpha) return; state.mode = el.value; save(); renderModeNote(); updateStats(); }));
   document.querySelectorAll('#alphaSettings input[type="radio"]').forEach(el => el.addEventListener('change', () => { state.as[el.name.slice(2)] = +el.value; onSettingsChange(); }));
   $('alphaBtn').addEventListener('click', () => setAlpha(!state.alpha));
-  window.addEventListener('hashchange', () => { const want = location.hash === '#alpha'; if (want !== state.alpha) setAlpha(want); });
+  window.addEventListener('hashchange', () => { const want = location.hash !== '#full'; if (want !== state.alpha) setAlpha(want); });
   $('slowmo').addEventListener('change', (e) => { state.slowmo = e.target.checked; save(); });
   $('fire').addEventListener('click', () => fire(1));
   $('fire5').addEventListener('click', () => fire(5));
@@ -1756,7 +1757,7 @@ function drawClose2D() {
 // ===================== Boot =====================
 function start(data) {
   load();
-  if (location.hash === '#alpha') state.alpha = true;
+  state.alpha = location.hash !== '#full';   // the site opens in the ALPHA Green Belt set
   readColors();
   buildAlphaSettings();
   bindControls();

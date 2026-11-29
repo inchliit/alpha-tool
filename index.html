@@ -1,0 +1,1632 @@
+<title>Mangonel Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="A virtual catapult for design-of-experiments practice.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: the test range is the hero; under it a bench of three instruments (settings, machine, readout); then the run log and target challenge. */
+:root {
+  --bg: #E7EAED;
+  --panel: #F5F6F7;
+  --wall: #DCE1E6;
+  --floor: #C9CFD6;
+  --ink: #1A1E23;
+  --muted: #586370;
+  --line: #C2C9D1;
+  --tape: #F2B705;
+  --tape-edge: #C99700;
+  --tape-ink: #2A2206;
+  --rubber: #C2410C;
+  --target: #C2381F;
+  --hit: #1F7A4A;
+  --wood: #C9A877;
+  --wood-edge: #7F6544;
+  --hole: #3A2E21;
+  --steel: #8A949F;
+  --ball: #F4F2EC;
+  --dust: #9A8F80;
+  --f-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101317; --panel: #181C21; --wall: #1A1F25; --floor: #23292F; --ink: #E4E8EC; --muted: #97A1AC; --line: #2F363E;
+    --tape: #E6B00A; --tape-edge: #A87F00; --tape-ink: #1F1802; --rubber: #F08A4B; --target: #F2694D; --hit: #4CC38A;
+    --wood: #B0925F; --wood-edge: #6E5637; --hole: #120E0A; --steel: #9AA4AF; --ball: #ECE9E0; --dust: #7D7468;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101317; --panel: #181C21; --wall: #1A1F25; --floor: #23292F; --ink: #E4E8EC; --muted: #97A1AC; --line: #2F363E;
+  --tape: #E6B00A; --tape-edge: #A87F00; --tape-ink: #1F1802; --rubber: #F08A4B; --target: #F2694D; --hit: #4CC38A;
+  --wood: #B0925F; --wood-edge: #6E5637; --hole: #120E0A; --steel: #9AA4AF; --ball: #ECE9E0; --dust: #7D7468;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--f-body); }
+.wrap {
+  max-width: 1200px; margin: 0 auto;
+  padding-block: 20px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Header */
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 14px; }
+.brand h1 { margin: 0; font: 700 2.5rem/0.95 var(--f-display); letter-spacing: 0.01em; text-transform: uppercase; text-wrap: balance; }
+.brand p { margin: 6px 0 0; color: var(--muted); max-width: 60ch; }
+.mode { display: grid; gap: 4px; justify-items: end; }
+.mode .lbl { font: 600 0.72rem var(--f-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* Segmented controls */
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); overflow: hidden; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+.seg label { min-width: 40px; padding: 6px 12px; text-align: center; cursor: pointer; font: 500 0.9rem var(--f-body); color: var(--ink); border-right: 1px solid var(--line); user-select: none; transition: background-color 120ms ease, color 120ms ease; }
+.seg label:last-of-type { border-right: 0; }
+.seg input:checked + label { background: var(--ink); color: var(--bg); }
+.seg input:focus-visible + label { outline: 2px solid var(--tape); outline-offset: -3px; }
+.seg label:hover { background: var(--wall); }
+.seg input:checked + label:hover { background: var(--ink); }
+
+/* Range */
+.range { margin: 0; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--wall); }
+.stage { position: relative; }
+#range { display: block; width: 100%; height: auto; aspect-ratio: 3 / 1; max-width: 100%; }
+.ov { position: absolute; inset: 0; pointer-events: none; overflow: hidden; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.ov span { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; }
+.ov .tk { font-size: 10px; font-weight: 500; color: var(--muted); }
+.ov .lab { font-size: 12px; font-weight: 600; color: var(--ink); background: color-mix(in srgb, var(--wall) 85%, transparent); padding: 1px 5px; border-radius: 3px; }
+.ov .tgt { font-size: 11px; font-weight: 600; color: var(--target); background: color-mix(in srgb, var(--wall) 80%, transparent); padding: 1px 5px; border-radius: 3px; }
+.ov .tgt.hit { color: var(--hit); }
+.ov .fl { font-size: 12px; font-weight: 700; text-shadow: 0 0 3px var(--wall), 0 0 3px var(--wall), 0 0 6px var(--wall); }
+.ov .fl.big { font-size: 16px; }
+.range figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 0.82rem; }
+.range figcaption b { color: var(--ink); font-weight: 600; }
+
+/* Bench */
+.bench { display: grid; gap: 16px; margin-top: 16px; grid-template-columns: minmax(0, 310px) minmax(0, 1fr) minmax(0, 270px); grid-template-areas: "set mach out"; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
+.settings { grid-area: set; display: grid; gap: 14px; align-content: start; }
+.machine { grid-area: mach; margin: 0; display: grid; gap: 8px; align-content: start; }
+.readout { grid-area: out; display: grid; gap: 10px; align-content: start; }
+h2 { margin: 0; font: 700 1.15rem var(--f-display); letter-spacing: 0.06em; text-transform: uppercase; }
+.eyebrow { font: 600 0.72rem var(--f-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+.field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.field legend, .field .field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 0.88rem; }
+.field .field-head { margin-bottom: 0; }
+.field .field-head label { font-weight: 600; }
+.hint { font-weight: 400; font-size: 0.78rem; color: var(--muted); }
+.pull-row { display: flex; align-items: center; gap: 10px; }
+.pull-row input[type="range"] { flex: 1; min-width: 0; accent-color: var(--rubber); }
+.num { display: flex; align-items: center; gap: 2px; font-family: var(--f-mono); }
+.num input { width: 4.6em; padding: 5px 6px; font: 500 0.95rem var(--f-mono); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; text-align: right; }
+
+#close { display: block; width: 100%; height: auto; aspect-ratio: 1.45 / 1; max-width: 100%; background: var(--panel); border-radius: 4px; touch-action: pan-y; }
+#close.orbit { cursor: grab; }
+#close.orbit:active { cursor: grabbing; }
+.machine-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.machine-head button { padding: 3px 8px; font-size: 0.78rem; }
+.machine figcaption { color: var(--muted); font-size: 0.8rem; }
+
+.dist { display: flex; align-items: baseline; gap: 6px; font: 500 3.1rem/1 var(--f-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; transition: opacity 160ms ease; }
+.dist.small { font-size: 1.7rem; letter-spacing: 0; }
+.dist .unit { font-size: 1rem; color: var(--muted); letter-spacing: 0; }
+.dist.pending { opacity: 0.3; }
+.status { margin: 0; color: var(--muted); font-size: 0.88rem; min-height: 2.6em; }
+.verdict { margin: 0; font-weight: 600; }
+.verdict.hit { color: var(--hit); }
+.verdict.miss { color: var(--target); }
+.fire-row { display: flex; gap: 8px; }
+.fire { flex: 1; padding: 12px 14px; border: 1px solid var(--tape-edge); border-radius: var(--r); background: var(--tape); color: var(--tape-ink); font: 700 1.35rem/1 var(--f-display); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: transform 80ms ease, filter 120ms ease; }
+.fire:hover:not(:disabled) { filter: brightness(1.05); }
+.fire:active:not(:disabled) { transform: translateY(2px) scale(0.99); }
+.btn { padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 500 0.88rem var(--f-body); cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.toggle { display: flex; align-items: center; gap: 8px; font-size: 0.86rem; color: var(--muted); cursor: pointer; width: fit-content; }
+.toggle input { accent-color: var(--ink); width: 16px; height: 16px; margin: 0; }
+.warn { margin: 0; padding: 8px 10px; border-left: 3px solid var(--target); background: var(--bg); font-size: 0.86rem; }
+.stats { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font: 0.84rem/1.45 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* Lower: tabs */
+.lower { margin-top: 16px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs button { padding: 10px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: var(--r) var(--r) 0 0; background: none; color: var(--muted); font: 700 1.05rem var(--f-display); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; margin-bottom: -1px; }
+.tabs button[aria-selected="true"] { background: var(--panel); border-color: var(--line); color: var(--ink); }
+.count { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--wall); font: 500 0.78rem/1.5 var(--f-mono); letter-spacing: 0; vertical-align: 2px; }
+.tabpanel { background: var(--panel); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--r) var(--r); padding: 16px; }
+.bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+.bar p { margin: 0; color: var(--muted); font-size: 0.88rem; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+#copyFallback { width: 100%; height: 120px; margin-bottom: 12px; font: 0.8rem var(--f-mono); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; }
+.table-wrap { overflow: auto; max-height: 380px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+table { width: 100%; border-collapse: collapse; font: 0.85rem var(--f-mono); font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th { position: sticky; top: 0; background: var(--panel); font: 600 0.72rem var(--f-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+td.r, th.r { text-align: right; }
+td.dud { color: var(--muted); font-style: italic; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr.fresh td { animation: rowIn 900ms ease-out; }
+@keyframes rowIn { from { background: color-mix(in srgb, var(--tape) 40%, transparent); } to { background: transparent; } }
+.empty td { padding: 22px 12px; color: var(--muted); font-family: var(--f-body); white-space: normal; }
+
+.chal-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.chal-now { display: grid; gap: 10px; }
+.chal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font: 0.88rem var(--f-mono); font-variant-numeric: tabular-nums; }
+.chal-list li { display: grid; grid-template-columns: 5.5em 5.5em 1fr; gap: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); transition: border-color 200ms ease; }
+.chal-list li.now { border-color: var(--ink); }
+.chal-list .st { text-align: right; color: var(--muted); }
+.chal-list li.done .st { color: var(--hit); font-weight: 500; }
+.intro p { margin: 0 0 12px; max-width: 65ch; }
+
+.notes { margin-top: 28px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; color: var(--ink); }
+.notes h2 { margin-bottom: 8px; }
+.notes p, .notes li { max-width: 62ch; font-size: 0.92rem; }
+.notes ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+.notes p { margin: 0 0 8px; }
+.foot { margin-top: 28px; color: var(--muted); font-size: 0.8rem; }
+
+@media (max-width: 1000px) {
+  .bench { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "out out" "set mach"; }
+  .readout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; }
+  .readout > .eyebrow, .readout > .dist, .readout > .status, .readout > .verdict { grid-column: 1; }
+  .readout > .fire-row, .readout > .toggle, .readout > .warn, .readout > .stats { grid-column: 2; }
+  .readout > .fire-row { grid-row: 1 / span 2; align-self: end; }
+}
+@media (max-width: 680px) {
+  .brand h1 { font-size: 2.1rem; }
+  .mode { justify-items: start; }
+  #range { aspect-ratio: 2 / 1; }
+  .bench { grid-template-columns: minmax(0, 1fr); grid-template-areas: "out" "set" "mach"; }
+  .readout { grid-template-columns: minmax(0, 1fr); }
+  .readout > * { grid-column: 1 !important; grid-row: auto !important; }
+  .chal-grid, .notes { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Mangonel Lab</h1>
+      <p>A bench-top catapult for design-of-experiments practice. Change six settings, fire, and measure where the ball lands.</p>
+    </div>
+    <div class="mode">
+      <span class="lbl" id="mode-lbl">Throws</span>
+      <div class="seg" role="radiogroup" aria-labelledby="mode-lbl">
+        <input type="radio" name="mode" id="mode-exact" value="exact" checked><label for="mode-exact">Exact</label>
+        <input type="radio" name="mode" id="mode-real" value="real"><label for="mode-real">Real-world</label>
+      </div>
+    </div>
+  </header>
+
+  <figure class="range">
+    <div class="stage">
+      <canvas id="range" role="img" aria-label="The test range with the catapult, a measuring tape along the floor and where the ball lands"></canvas>
+      <div class="ov" id="rangeOv" aria-hidden="true" hidden></div>
+    </div>
+    <figcaption><span>Distance is measured along the floor from the foot of the pivot to where the ball first touches down.</span><span id="modeNote"><b>Exact:</b> the same settings always land in the same spot.</span></figcaption>
+  </figure>
+
+  <div class="bench">
+    <section class="settings panel" aria-labelledby="set-h">
+      <h2 id="set-h">Settings</h2>
+      <div class="field">
+        <div class="field-head"><label for="pull">Pull-back angle</label><span class="hint">40° to 100°</span></div>
+        <div class="pull-row">
+          <input type="range" id="pull" min="40" max="100" step="0.5" value="80">
+          <div class="num"><input type="number" id="pullNum" min="40" max="100" step="0.5" value="80" aria-label="Pull-back angle in degrees"><span>°</span></div>
+        </div>
+      </div>
+      <fieldset class="field">
+        <legend>Stop pin <span class="hint">1 is closest to upright</span></legend>
+        <div class="seg">
+          <input type="radio" name="stop" id="stop-1" value="1"><label for="stop-1">1</label>
+          <input type="radio" name="stop" id="stop-2" value="2"><label for="stop-2">2</label>
+          <input type="radio" name="stop" id="stop-3" value="3" checked><label for="stop-3">3</label>
+          <input type="radio" name="stop" id="stop-4" value="4"><label for="stop-4">4</label>
+          <input type="radio" name="stop" id="stop-5" value="5"><label for="stop-5">5</label>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend>Band peg <span class="hint">1 is closest to the pivot</span></legend>
+        <div class="seg">
+          <input type="radio" name="peg" id="peg-1" value="1"><label for="peg-1">1</label>
+          <input type="radio" name="peg" id="peg-2" value="2"><label for="peg-2">2</label>
+          <input type="radio" name="peg" id="peg-3" value="3" checked><label for="peg-3">3</label>
+          <input type="radio" name="peg" id="peg-4" value="4"><label for="peg-4">4</label>
+          <input type="radio" name="peg" id="peg-5" value="5"><label for="peg-5">5</label>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend>Hook <span class="hint">1 is lowest on the front post</span></legend>
+        <div class="seg">
+          <input type="radio" name="hook" id="hook-1" value="1"><label for="hook-1">1</label>
+          <input type="radio" name="hook" id="hook-2" value="2" checked><label for="hook-2">2</label>
+          <input type="radio" name="hook" id="hook-3" value="3"><label for="hook-3">3</label>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend>Cup <span class="hint">1 is closest to the pivot</span></legend>
+        <div class="seg">
+          <input type="radio" name="cup" id="cup-1" value="1"><label for="cup-1">1</label>
+          <input type="radio" name="cup" id="cup-2" value="2"><label for="cup-2">2</label>
+          <input type="radio" name="cup" id="cup-3" value="3" checked><label for="cup-3">3</label>
+          <input type="radio" name="cup" id="cup-4" value="4"><label for="cup-4">4</label>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend>Ball <span class="hint">40 mm plastic or 32 mm rubber</span></legend>
+        <div class="seg">
+          <input type="radio" name="ball" id="ball-plastic" value="plastic" checked><label for="ball-plastic">Plastic</label>
+          <input type="radio" name="ball" id="ball-rubber" value="rubber"><label for="ball-rubber">Rubber</label>
+        </div>
+      </fieldset>
+    </section>
+
+    <figure class="machine panel">
+      <div class="machine-head"><h2>The machine</h2><button class="btn" id="viewReset" type="button" hidden>Reset view</button></div>
+      <canvas id="close" role="img" aria-label="Close-up of the catapult at the current settings"></canvas>
+      <figcaption id="machineCap">The faint arm marks the pull-back position on the protractor. The band runs from the peg on the arm to the hook on the front post, and the arm stops against the pin near the pivot.</figcaption>
+    </figure>
+
+    <section class="readout panel" aria-live="polite">
+      <div class="eyebrow">Last throw</div>
+      <div class="dist" id="distBox"><span id="dist">0.0</span><span class="unit" id="unit">cm</span></div>
+      <p class="status" id="status"></p>
+      <p class="verdict" id="verdict" hidden></p>
+      <div class="fire-row">
+        <button class="fire" id="fire" type="button">Fire</button>
+        <button class="btn" id="fire5" type="button" title="Fire five throws at these settings">Fire 5×</button>
+      </div>
+      <label class="toggle" for="slowmo"><input type="checkbox" id="slowmo"> Slow motion</label>
+      <p class="warn" id="warn" hidden>The arm has to be pulled back past the stop pin. Increase the pull-back angle or use a lower stop pin number.</p>
+      <p class="stats" id="stats"></p>
+    </section>
+  </div>
+
+  <section class="lower">
+    <div class="tabs" role="tablist" aria-label="Run log and target challenge">
+      <button role="tab" id="tab-log" aria-selected="true" aria-controls="panel-log" type="button">Run log<span class="count" id="runCount">0</span></button>
+      <button role="tab" id="tab-chal" aria-selected="false" aria-controls="panel-chal" type="button" tabindex="-1">Target challenge</button>
+    </div>
+    <div class="tabpanel" id="panel-log" role="tabpanel" aria-labelledby="tab-log">
+      <div class="bar">
+        <p id="logNote">Every throw is logged with its settings. Copy the log and paste it straight into Excel or Google Sheets.</p>
+        <div class="btns">
+          <button class="btn" id="copyBtn" type="button">Copy for Excel</button>
+          <button class="btn" id="clearBtn" type="button">Clear log</button>
+        </div>
+      </div>
+      <textarea id="copyFallback" hidden readonly aria-label="Run log as tab-separated text"></textarea>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Run</th><th class="r">Pull-back °</th><th class="r">Stop</th><th class="r">Peg</th><th class="r">Hook</th><th class="r">Cup</th><th>Ball</th><th>Mode</th><th class="r">Distance cm</th><th>Note</th></tr></thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="tabpanel" id="panel-chal" role="tabpanel" aria-labelledby="tab-chal" hidden>
+      <div class="intro" id="chalIntro">
+        <p>Five targets, placed between 1.0 and 5.6 meters. Change the settings and fire until the ball lands in the cup, within 4.5 cm of its center. Every throw counts, including ones that stall. Fewer throws is better. Try it in Real-world mode once your model is good.</p>
+        <button class="btn primary" id="chalStart" type="button">Start a round</button>
+      </div>
+      <div id="chalLive" hidden>
+        <div class="chal-grid">
+          <div class="chal-now">
+            <div class="eyebrow" id="chalLabel">Target 1 of 5</div>
+            <div class="dist"><span id="chalDist">0</span><span class="unit" id="chalUnit">cm</span></div>
+            <p class="verdict" id="chalMsg"></p>
+            <div class="btns">
+              <button class="btn primary" id="chalNext" type="button" disabled>Next target</button>
+              <button class="btn" id="chalEnd" type="button">End round</button>
+            </div>
+          </div>
+          <ol class="chal-list" id="chalList"></ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="notes">
+    <div>
+      <h2>Running an experiment</h2>
+      <ol>
+        <li>Pick the settings you want to study and two levels for each, for example pull-back 60° and 90°.</li>
+        <li>Fire every combination in a random order. In Real-world mode, repeat each one two or three times.</li>
+        <li>Copy the log into Excel and fit distance against the settings.</li>
+        <li>Use your model to predict settings for a distance, then test it in the target challenge.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Exact and Real-world</h2>
+      <p>Exact mode repeats every throw to the millimeter, which is useful for seeing the true effect of each setting.</p>
+      <p>Real-world mode adds the small slips a real catapult has: the arm is pulled back a fraction differently each time, the band is not quite the same twice, the ball leaves the cup a little early or late, and air drag varies. Expect a spread of about one percent of the distance.</p>
+    </div>
+  </section>
+
+  <p class="foot">Original simulation. The arm is driven by the energy stored in a stretched rubber band, less what gravity and band losses take back; the ball then flies with air drag until it touches the floor. Bounces after the first touchdown are for show and do not change the measurement.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ===================== Physics model =====================
+const G = 9.81, RHO = 1.2, D2R = Math.PI / 180;
+const GEOM = {
+  pivot: { x: 0, y: 0.11 },
+  armLen: 0.46, armMass: 0.07, cupMass: 0.008,
+  pegR: [0.10, 0.13, 0.16, 0.19, 0.22],
+  hook: [{ x: 0.28, y: 0.19 }, { x: 0.28, y: 0.24 }, { x: 0.28, y: 0.29 }],
+  cupR: [0.31, 0.35, 0.39, 0.43],
+  stop: [10, 20, 30, 40, 50],
+  baseFront: 0.34,
+  pull: { min: 40, max: 100 },
+  band: { k: 105, l0: 0.30, eff: 0.78 },
+};
+const BALLS = {
+  plastic: { label: 'Plastic', m: 0.0027, d: 0.040, cd: 0.50, bounce: 0.5 },
+  rubber: { label: 'Rubber', m: 0.011, d: 0.032, cd: 0.47, bounce: 0.66 },
+};
+function armPoint(r, betaDeg) {
+  const b = betaDeg * D2R;
+  return { x: GEOM.pivot.x - r * Math.sin(b), y: GEOM.pivot.y + r * Math.cos(b) };
+}
+function bandLen(s, beta) {
+  const p = armPoint(GEOM.pegR[s.peg - 1], beta), h = GEOM.hook[s.hook - 1];
+  return Math.hypot(p.x - h.x, p.y - h.y);
+}
+function bandEnergy(s, beta, k) {
+  const st = bandLen(s, beta) - GEOM.band.l0;
+  return st > 0 ? 0.5 * k * st * st : 0;
+}
+function launch(s, noise) {
+  const n = noise || { pull: 0, k: 0, angle: 0, cd: 0 };
+  const ball = BALLS[s.ball];
+  const rc = GEOM.cupR[s.cup - 1];
+  const bStop = GEOM.stop[s.stop - 1];
+  const bPull = s.pull + n.pull;
+  const k = GEOM.band.k * (1 + n.k);
+  if (bPull <= bStop + 2) return { ok: false, reason: 'pull' };
+  const mgr = G * (GEOM.armMass * GEOM.armLen / 2 + (GEOM.cupMass + ball.m) * rc);
+  const I = GEOM.armMass * GEOM.armLen ** 2 / 3 + (GEOM.cupMass + ball.m) * rc * rc;
+  const E0 = bandEnergy(s, bPull, k), g0 = mgr * Math.cos(bPull * D2R);
+  const ke = (b) => GEOM.band.eff * (E0 - bandEnergy(s, b, k)) - (mgr * Math.cos(b * D2R) - g0);
+  for (let i = 1; i <= 60; i++) {
+    const b = bPull - (bPull - bStop) * i / 60;
+    if (ke(b) <= 0) return { ok: false, reason: 'stall', stallAt: b };
+  }
+  const w = Math.sqrt(2 * ke(bStop) / I);
+  const p = armPoint(rc, bStop);
+  return { ok: true, v: w * rc, w, angle: bStop + n.angle, x0: p.x, y0: p.y + ball.d / 2, cdMul: 1 + n.cd };
+}
+function fly(s, L, dt = 0.0005) {
+  const ball = BALLS[s.ball];
+  const kd = 0.5 * RHO * ball.cd * L.cdMul * Math.PI * (ball.d / 2) ** 2 / ball.m;
+  let x = L.x0, y = L.y0, vx = L.v * Math.cos(L.angle * D2R), vy = L.v * Math.sin(L.angle * D2R), t = 0;
+  const r = ball.d / 2, path = [{ x, y, t }];
+  let apex = y;
+  const acc = (vx, vy) => { const sp = Math.hypot(vx, vy); return [-kd * sp * vx, -G - kd * sp * vy]; };
+  while (t < 10) {
+    const [a1x, a1y] = acc(vx, vy);
+    const [a2x, a2y] = acc(vx + a1x * dt / 2, vy + a1y * dt / 2);
+    const [a3x, a3y] = acc(vx + a2x * dt / 2, vy + a2y * dt / 2);
+    const [a4x, a4y] = acc(vx + a3x * dt, vy + a3y * dt);
+    const nx = x + dt * (vx + dt / 6 * (a1x + a2x + a3x));
+    const ny = y + dt * (vy + dt / 6 * (a1y + a2y + a3y));
+    vx += dt / 6 * (a1x + 2 * a2x + 2 * a3x + a4x);
+    vy += dt / 6 * (a1y + 2 * a2y + 2 * a3y + a4y);
+    t += dt;
+    if (ny <= r) {
+      const f = (y - r) / (y - ny);
+      const lx = x + (nx - x) * f, lt = t - dt + dt * f;
+      path.push({ x: lx, y: r, t: lt });
+      return { distance: lx, time: lt, path, apex, vxEnd: vx, vyEnd: vy };
+    }
+    x = nx; y = ny; apex = Math.max(apex, y);
+    if (Math.floor(t / 0.01) !== Math.floor((t - dt) / 0.01)) path.push({ x, y, t });
+  }
+  return { distance: x, time: t, path, apex, vxEnd: vx, vyEnd: vy };
+}
+function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+const NOISE_SD = { pull: 0.5, k: 0.012, angle: 0.6, cd: 0.02 };
+function sampleNoise() { return { pull: gauss() * NOISE_SD.pull, k: gauss() * NOISE_SD.k, angle: gauss() * NOISE_SD.angle, cd: gauss() * NOISE_SD.cd }; }
+function shoot(s, realWorld) {
+  const L = launch(s, realWorld ? sampleNoise() : null);
+  if (!L.ok) return { ok: false, reason: L.reason, stallAt: L.stallAt };
+  const F = fly(s, L);
+  if (F.distance < GEOM.baseFront) return { ok: false, reason: 'short', launch: L, ...F };
+  return { ok: true, launch: L, ...F };
+}
+
+// ===================== App state =====================
+const $ = (id) => document.getElementById(id);
+const STORE_KEY = 'mangonel-lab-v1';
+const DEFAULTS = { pull: 80, stop: 3, peg: 3, hook: 2, cup: 3, ball: 'plastic' };
+const HIT_CM = 4.5;
+const MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
+const state = { s: { ...DEFAULTS }, mode: 'exact', slowmo: false, runs: [], last: null, challenge: null, busy: false };
+const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const easeInOut = (u) => u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+const easeOut = (u) => 1 - (1 - u) ** 3;
+const easeOutBack = (u) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * (u - 1) ** 3 + c1 * (u - 1) ** 2; };
+const easeOutBounce = (x) => {
+  const n1 = 7.5625, d1 = 2.75;
+  if (x < 1 / d1) return n1 * x * x;
+  if (x < 2 / d1) return n1 * (x -= 1.5 / d1) * x + 0.75;
+  if (x < 2.5 / d1) return n1 * (x -= 2.25 / d1) * x + 0.9375;
+  return n1 * (x -= 2.625 / d1) * x + 0.984375;
+};
+
+function sanitize(s) {
+  const o = { ...DEFAULTS };
+  if (s && typeof s === 'object') {
+    if (Number.isFinite(+s.pull)) o.pull = clamp(Math.round(+s.pull * 2) / 2, GEOM.pull.min, GEOM.pull.max);
+    for (const [k, max] of [['stop', 5], ['peg', 5], ['hook', 3], ['cup', 4]]) if (Number.isInteger(+s[k])) o[k] = clamp(+s[k], 1, max);
+    if (s.ball in BALLS) o.ball = s.ball;
+  }
+  return o;
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    state.s = sanitize(d.s);
+    if (d.mode === 'real' || d.mode === 'exact') state.mode = d.mode;
+    state.slowmo = d.slowmo === true;
+    if (Array.isArray(d.runs)) state.runs = d.runs.filter(r => r && typeof r.n === 'number');
+  } catch (e) { /* storage unavailable: start fresh */ }
+}
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ s: state.s, mode: state.mode, slowmo: state.slowmo, runs: state.runs })); } catch (e) { /* ignore */ }
+}
+const modeLabel = (m) => m === 'real' ? 'Real-world' : 'Exact';
+const fmtPull = (p) => Number.isInteger(p) ? String(p) : p.toFixed(1);
+const resultLabel = (r) => r.ok ? 'Landed' : r.reason === 'stall' ? 'Stalled' : r.reason === 'short' ? 'On the frame' : 'No throw';
+const sameSettings = (r, s) => r.pull === s.pull && r.stop === s.stop && r.peg === s.peg && r.hook === s.hook && r.cup === s.cup && r.ball === s.ball;
+const canFire = () => state.s.pull > GEOM.stop[state.s.stop - 1] + 2;
+
+// ===================== Controls =====================
+function syncControls() {
+  const s = state.s;
+  $('pull').value = s.pull; $('pullNum').value = s.pull;
+  for (const k of ['stop', 'peg', 'hook', 'cup']) { const el = $(`${k}-${s[k]}`); if (el) el.checked = true; }
+  $(`ball-${s.ball}`).checked = true;
+  $(`mode-${state.mode}`).checked = true;
+  $('slowmo').checked = state.slowmo;
+}
+function onSettingsChange() { save(); validate(); updateStats(); kick(); }
+function bindControls() {
+  $('pull').addEventListener('input', (e) => { state.s.pull = +e.target.value; $('pullNum').value = state.s.pull; onSettingsChange(); });
+  const numCommit = (e) => {
+    const v = parseFloat(e.target.value);
+    if (!Number.isFinite(v)) return;
+    state.s.pull = clamp(Math.round(v * 2) / 2, GEOM.pull.min, GEOM.pull.max);
+    $('pull').value = state.s.pull;
+    if (e.type === 'change') e.target.value = state.s.pull;
+    onSettingsChange();
+  };
+  $('pullNum').addEventListener('change', numCommit);
+  $('pullNum').addEventListener('input', (e) => { const v = parseFloat(e.target.value); if (v >= GEOM.pull.min && v <= GEOM.pull.max) numCommit(e); });
+  for (const k of ['stop', 'peg', 'hook', 'cup']) {
+    document.querySelectorAll(`input[name="${k}"]`).forEach(el => el.addEventListener('change', () => { state.s[k] = +el.value; onSettingsChange(); }));
+  }
+  document.querySelectorAll('input[name="ball"]').forEach(el => el.addEventListener('change', () => { state.s.ball = el.value; onSettingsChange(); }));
+  document.querySelectorAll('input[name="mode"]').forEach(el => el.addEventListener('change', () => { state.mode = el.value; save(); renderModeNote(); updateStats(); }));
+  $('slowmo').addEventListener('change', (e) => { state.slowmo = e.target.checked; save(); });
+  $('fire').addEventListener('click', () => fire(1));
+  $('fire5').addEventListener('click', () => fire(5));
+  $('copyBtn').addEventListener('click', copyLog);
+  $('clearBtn').addEventListener('click', clearLog);
+  const tabs = [$('tab-log'), $('tab-chal')];
+  const select = (t) => {
+    tabs.forEach(b => { const on = b === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $(b.getAttribute('aria-controls')).hidden = !on; });
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => select(t));
+    t.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; select(n); n.focus(); e.preventDefault(); }
+    });
+  });
+  $('chalStart').addEventListener('click', startChallenge);
+  $('chalNext').addEventListener('click', nextTarget);
+  $('chalEnd').addEventListener('click', () => { state.challenge = null; renderChallenge(); renderReadout(); validate(); kick(); });
+}
+function validate() {
+  const ok = canFire();
+  $('warn').hidden = ok;
+  $('fire').disabled = !ok || state.busy;
+  const inChal = state.challenge && !state.challenge.done;
+  $('fire5').disabled = !ok || state.busy || !!inChal;
+  $('fire5').title = inChal ? 'One throw at a time during the target challenge' : 'Fire five throws at these settings';
+}
+function renderModeNote() {
+  $('modeNote').innerHTML = state.mode === 'real'
+    ? '<b>Real-world:</b> repeat throws scatter a little, like a real catapult.'
+    : '<b>Exact:</b> the same settings always land in the same spot.';
+}
+
+// ===================== Animation engine =====================
+// Displayed machine geometry glides toward the current settings.
+const disp = { armB: 0, stopB: 0, pullB: 0, pegR: 0, cupR: 0, hookY: 0 };
+function dispTargets() {
+  const s = state.s;
+  return { stopB: GEOM.stop[s.stop - 1], pullB: s.pull, pegR: GEOM.pegR[s.peg - 1], cupR: GEOM.cupR[s.cup - 1], hookY: GEOM.hook[s.hook - 1].y, armB: GEOM.stop[s.stop - 1] };
+}
+function snapDisp() { Object.assign(disp, dispTargets()); }
+function stepTweens(dt) {
+  const t = dispTargets(), rm = reduceMotion();
+  let moving = false;
+  for (const k in t) {
+    if (k === 'armB' && shot) continue;
+    const d = t[k] - disp[k];
+    const eps = k.endsWith('B') ? 0.02 : 0.0001;
+    if (rm || Math.abs(d) < eps) disp[k] = t[k];
+    else { disp[k] += d * (1 - Math.exp(-dt / (k === 'armB' ? 0.11 : 0.07))); moving = true; }
+  }
+  return moving;
+}
+
+// Effects: dust, confetti, rings, floating labels, measuring bar, count-up, target drop, cup wobble.
+const fx = { parts: [], rings: [], labels: [], measureT0: -1e9, countUp: null, targetDropT0: -1e9, cupWobbleT0: -1e9 };
+function spawnParticles(x, y, n, colors, speed, up) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI * (0.15 + 0.7 * Math.random());
+    const v = speed * (0.4 + Math.random() * 0.8);
+    fx.parts.push({ x, y, vx: Math.cos(a) * v * (Math.random() < 0.5 ? -1 : 1), vy: Math.sin(a) * v * up, life: 0, max: 0.45 + Math.random() * 0.45, color: colors[i % colors.length], size: 1.3 + Math.random() * 1.8, spin: Math.random() * 6 });
+  }
+}
+function stepFx(dt, now) {
+  for (const p of fx.parts) { p.life += dt; p.vy -= 5.5 * dt; p.x += p.vx * dt; p.y = Math.max(0.004, p.y + p.vy * dt); p.vx *= 0.985; }
+  fx.parts = fx.parts.filter(p => p.life < p.max);
+  fx.rings = fx.rings.filter(r => now - r.t0 < r.dur);
+  fx.labels = fx.labels.filter(l => now - l.t0 < l.dur);
+  if (fx.countUp) {
+    const u = clamp((now - fx.countUp.t0) / fx.countUp.dur, 0, 1);
+    $('dist').textContent = (fx.countUp.to * easeOut(u)).toFixed(1);
+    if (u >= 1) fx.countUp = null;
+  }
+  return fx.parts.length > 0 || fx.rings.length > 0 || fx.labels.length > 0 || !!fx.countUp
+    || now - fx.measureT0 < 600 || now - fx.targetDropT0 < 700 || now - fx.cupWobbleT0 < 900;
+}
+
+// A throw is played as a timeline: pull back, hold, release, stop-pin impact with recoil, flight, landing, bounce and settle.
+let shot = null;
+function hitsCup(res) {
+  const c = state.challenge;
+  if (!c || c.done || c.hit[c.i] || !res.ok) return false;
+  const d = Math.round(res.distance * 1000) / 10;
+  return Math.abs(d - c.targets[c.i]) <= HIT_CM;
+}
+function buildLanding(res, s, cup) {
+  const last = res.path[res.path.length - 1];
+  const r = BALLS[s.ball].d / 2;
+  const pts = [{ x: last.x, y: r, t: 0 }];
+  if (cup) { pts.push({ x: last.x, y: r - 0.035, t: 0.2 }); return { pts, dur: 0.2 }; }
+  let x = last.x, t = 0, vx = Math.max(0, res.vxEnd) * 0.55, vy = Math.abs(res.vyEnd) * BALLS[s.ball].bounce;
+  for (let b = 0; b < 5 && vy > 0.3; b++) {
+    const T = 2 * vy / G;
+    for (let i = 1; i <= 14; i++) { const tt = T * i / 14; pts.push({ x: x + vx * tt, y: r + vy * tt - 0.5 * G * tt * tt, t: t + tt }); }
+    x += vx * T; t += T; vy *= BALLS[s.ball].bounce; vx *= 0.72;
+  }
+  const dec = 2.6, tr = Math.min(vx / dec, 0.7);
+  for (let i = 1; i <= 12; i++) { const tt = tr * i / 12; pts.push({ x: x + vx * tt - 0.5 * dec * tt * tt, y: r, t: t + tt }); }
+  return { pts, dur: t + tr };
+}
+function playShot(res, s, mode, opt) {
+  const stopB = GEOM.stop[s.stop - 1];
+  const cup = hitsCup(res);
+  const D = { pull: opt.quick ? 0.3 : 0.7, hold: opt.quick ? 0.06 : 0.28, after: opt.quick ? 0.2 : 0.55 };
+  let endB = stopB;
+  if (res.launch) D.swing = clamp(2 * (s.pull - stopB) * D2R / res.launch.w * 2.5, 0.14, 0.35);
+  else { endB = res.stallAt ?? s.pull; D.swing = 0.55; D.settle = 1.0; }
+  D.flight = res.path ? res.time : 0;
+  const land = res.path ? buildLanding(res, s, cup) : null;
+  D.land = land ? land.dur : 0;
+  const sh = { res, s, mode, opt, cup, stopB, endB, startB: disp.armB, D, land, tau: 0, beta: disp.armB, trailBetas: [], committed: false, landed: false, released: false };
+  if (reduceMotion()) {
+    commit(sh);
+    if (land) state.last.rest = land.pts[land.pts.length - 1];
+    disp.armB = stopB;
+    kick();
+    opt.onDone && opt.onDone();
+    return;
+  }
+  shot = sh;
+  kick();
+}
+function commit(sh) {
+  if (sh.committed) return;
+  sh.committed = true;
+  const run = makeRun(sh.s, sh.res, sh.mode);
+  state.runs.push(run);
+  if (state.challenge && !state.challenge.done) scoreChallenge(run);
+  save();
+  const c = state.challenge;
+  state.last = { res: sh.res, s: sh.s, run, demo: false, rest: null, cup: sh.cup, cupTarget: sh.cup && c ? c.targets[c.i] : null };
+  renderReadout(!reduceMotion());
+  renderLog(true); renderChallenge(); updateStats();
+}
+function onLanding(sh, now) {
+  commit(sh);
+  const x = sh.res.distance;
+  if (sh.cup) {
+    fx.cupWobbleT0 = now;
+    fx.rings.push({ x, t0: now, dur: 700, color: C.hit, maxR: 0.35 });
+    spawnParticles(x, 0.06, 22, [C.tape, C.hit, C.rubber, C.ink], 2.4, 1.3);
+    fx.labels.push({ x, y: 0.42, text: 'In the cup!', color: C.hit, t0: now, dur: 1800, big: true });
+  } else {
+    fx.rings.push({ x, t0: now, dur: 600, color: C.dust, maxR: 0.22 });
+    spawnParticles(x, 0.01, 12, [C.dust, C.muted], 1.1, 1);
+    const c = state.challenge, run = state.last && state.last.run;
+    if (c && !c.done && run && run.ok && run.note && !c.hit[c.i]) {
+      const miss = run.d - c.targets[c.i];
+      fx.labels.push({ x, y: 0.3, text: `${miss > 0 ? 'Long' : 'Short'} ${Math.abs(miss).toFixed(1)} cm`, color: C.target, t0: now, dur: 1600 });
+    }
+  }
+  if (sh.res.ok) fx.measureT0 = now;
+}
+function finishShot(sh) {
+  if (sh.land && state.last && state.last.res === sh.res) state.last.rest = sh.land.pts[sh.land.pts.length - 1];
+  disp.armB = sh.beta;
+  shot = null;
+  sh.opt.onDone && sh.opt.onDone();
+}
+function stepShot(dt, now) {
+  const sh = shot;
+  if (!sh) return false;
+  sh.tau += dt * (sh.opt.quick ? 1.8 : 1) * (state.slowmo ? 0.3 : 1);
+  const t = sh.tau, D = sh.D, a1 = D.pull, a2 = a1 + D.hold, a3 = a2 + D.swing;
+  sh.ballInCup = true; sh.ballPos = null; sh.twang = 0; sh.pinFlash = 0; sh.flying = false;
+  const prev = sh.beta;
+  if (t < a1) {
+    sh.beta = sh.startB + (sh.s.pull - sh.startB) * easeInOut(t / D.pull);
+  } else if (t < a2) {
+    sh.beta = sh.s.pull + 0.35 * Math.sin(t * 90) * Math.sin(Math.PI * (t - a1) / D.hold);
+  } else if (t < a3) {
+    if (!sh.released) { sh.released = true; $('status').textContent = sh.res.launch ? 'Released.' : 'Released\u2026'; }
+    const u = (t - a2) / D.swing;
+    sh.beta = sh.s.pull - (sh.s.pull - sh.endB) * u * u;
+  } else if (!sh.res.launch) {
+    commit(sh);
+    const u = Math.min(1, (t - a3) / D.settle);
+    const eq = sh.endB + (sh.s.pull - sh.endB) * 0.45;
+    sh.beta = eq + (sh.endB - eq) * Math.exp(-4 * u) * Math.cos(12 * u);
+    if (u >= 1) finishShot(sh);
+  } else {
+    const rt = t - a3;
+    const amp = clamp(sh.res.launch.w * 0.32, 1.5, 6);
+    sh.beta = sh.stopB + amp * Math.exp(-rt / 0.09) * Math.abs(Math.sin(2 * Math.PI * 11 * rt));
+    sh.twang = Math.exp(-rt / 0.16) * Math.sin(2 * Math.PI * 23 * rt);
+    sh.pinFlash = Math.max(0, 1 - rt / 0.18);
+    sh.ballInCup = false;
+    if (rt < D.flight) {
+      sh.ft = rt; sh.flying = true;
+      sh.ballPos = pathAt(sh.res.path, rt);
+    } else {
+      if (!sh.landed) { sh.landed = true; onLanding(sh, now); }
+      const bt = rt - D.flight;
+      sh.ballPos = pathAt(sh.land.pts, bt);
+      if (bt >= D.land + D.after) finishShot(sh);
+    }
+  }
+  // Motion blur trail for the arm during the release swing
+  if (t >= a2 && t < a3 + 0.03) { sh.trailBetas.push(prev); if (sh.trailBetas.length > 4) sh.trailBetas.shift(); }
+  else sh.trailBetas.length = 0;
+  return true;
+}
+let raf = null, lastT = 0;
+function kick() { if (raf == null) { lastT = performance.now(); raf = requestAnimationFrame(loop); } }
+function loop(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
+  lastT = now;
+  const a = stepTweens(dt), b = stepShot(dt, now), c = stepFx(dt, now);
+  drawAll(now);
+  raf = (a || b || c || shot) ? requestAnimationFrame(loop) : null;
+}
+function redrawIdle() { if (raf == null) drawAll(); }
+
+// ===================== Firing =====================
+function makeRun(s, res, mode) {
+  const c = state.challenge;
+  const live = c && !c.done && !c.hit[c.i];
+  return {
+    n: state.runs.length + 1, ...s, mode, ok: res.ok, reason: res.reason || null,
+    d: res.ok ? Math.round(res.distance * 1000) / 10 : null,
+    note: live ? `Target ${c.i + 1} (${c.targets[c.i]} cm)` : '',
+  };
+}
+function fire(times) {
+  if (state.busy || !canFire()) return;
+  const s = { ...state.s }, mode = state.mode;
+  state.busy = true;
+  validate();
+  let i = 0;
+  const next = () => {
+    if (i >= times) { state.busy = false; validate(); kick(); return; }
+    i++;
+    $('distBox').classList.add('pending');
+    $('verdict').hidden = true;
+    $('status').textContent = times > 1 ? `Throw ${i} of ${times}: pulling back to ${fmtPull(s.pull)}\u00B0.` : `Pulling back to ${fmtPull(s.pull)}\u00B0.`;
+    playShot(shoot(s, mode === 'real'), s, mode, { quick: times > 1, onDone: next });
+  };
+  next();
+}
+
+// ===================== Readout, stats, log =====================
+function renderReadout(countUp) {
+  const L = state.last, dist = $('dist'), box = $('distBox'), unit = $('unit'), status = $('status');
+  box.classList.remove('pending');
+  box.classList.remove('small');
+  unit.hidden = false;
+  fx.countUp = null;
+  if (!L) {
+    dist.textContent = 'Ready'; box.classList.add('small'); unit.hidden = true;
+    status.textContent = 'Set the catapult and fire.';
+  } else if (L.res.ok) {
+    const v = L.res.distance * 100;
+    if (countUp) { fx.countUp = { to: v, t0: performance.now(), dur: 550 }; dist.textContent = '0.0'; kick(); }
+    else dist.textContent = v.toFixed(1);
+    status.textContent = L.demo
+      ? 'Demo throw at the current settings. It is not in the log.'
+      : `Run ${L.run.n}, ${modeLabel(L.run.mode)}. Flight time ${L.res.time.toFixed(2)} s.`;
+  } else if (L.res.reason === 'stall') {
+    dist.textContent = 'No throw'; box.classList.add('small'); unit.hidden = true;
+    status.textContent = 'The arm stalled before it reached the stop pin. Pull back further, or move the band to a higher peg or hook.';
+  } else {
+    dist.textContent = 'On the frame'; box.classList.add('small'); unit.hidden = true;
+    status.textContent = `The ball came down on the catapult's own base, under ${GEOM.baseFront * 100} cm out. Try a lower stop pin or more pull-back.`;
+  }
+  const c = state.challenge, v = $('verdict');
+  if (c && c.msg && L && !L.demo) { v.hidden = false; v.textContent = c.msg; v.className = `verdict ${c.tone || ''}`; }
+  else v.hidden = true;
+}
+function updateStats() {
+  const s = state.s;
+  const ds = state.runs.filter(r => r.ok && r.mode === state.mode && sameSettings(r, s)).map(r => r.d);
+  const n = ds.length;
+  if (!n) { $('stats').textContent = `No logged ${modeLabel(state.mode)} throws at these settings yet.`; return; }
+  const mean = ds.reduce((a, b) => a + b, 0) / n;
+  const sd = n > 1 ? Math.sqrt(ds.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : 0;
+  $('stats').textContent = `At these settings (${modeLabel(state.mode)}): ${n} throw${n > 1 ? 's' : ''}, mean ${mean.toFixed(1)} cm` + (n > 1 ? `, SD ${sd.toFixed(1)} cm.` : '.');
+}
+function renderLog(highlightNewest) {
+  const body = $('logBody');
+  $('runCount').textContent = state.runs.length;
+  if (!state.runs.length) {
+    body.innerHTML = '<tr class="empty"><td colspan="10">No runs yet. Press Fire and each throw will appear here with its settings.</td></tr>';
+    return;
+  }
+  const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  body.innerHTML = state.runs.slice().reverse().map((r, i) => `<tr${highlightNewest && i === 0 ? ' class="fresh"' : ''}>
+    <td>${r.n}</td><td class="r">${fmtPull(r.pull)}</td><td class="r">${r.stop}</td><td class="r">${r.peg}</td><td class="r">${r.hook}</td><td class="r">${r.cup}</td>
+    <td>${BALLS[r.ball] ? BALLS[r.ball].label : esc(r.ball)}</td><td>${modeLabel(r.mode)}</td>
+    ${r.ok ? `<td class="r">${r.d.toFixed(1)}</td>` : `<td class="r dud">${resultLabel(r)}</td>`}
+    <td>${esc(r.note || '')}</td></tr>`).join('');
+}
+function tsv() {
+  const head = ['Run', 'Pull-back (deg)', 'Stop pin', 'Band peg', 'Hook', 'Cup', 'Ball', 'Mode', 'Distance (cm)', 'Result', 'Note'];
+  const rows = state.runs.map(r => [r.n, r.pull, r.stop, r.peg, r.hook, r.cup, BALLS[r.ball] ? BALLS[r.ball].label : r.ball, modeLabel(r.mode), r.ok ? r.d.toFixed(1) : '', resultLabel(r), r.note || '']);
+  return [head, ...rows].map(a => a.join('\t')).join('\n');
+}
+function copyLog() {
+  const note = $('logNote'), ta = $('copyFallback');
+  if (!state.runs.length) { note.textContent = 'Nothing to copy yet. Fire a few throws first.'; return; }
+  const text = tsv();
+  const fallback = () => { ta.value = text; ta.hidden = false; ta.focus(); ta.select(); note.textContent = 'Your browser blocked the clipboard. The rows are selected below: press Ctrl+C or Cmd+C.'; };
+  ta.hidden = true;
+  try {
+    navigator.clipboard.writeText(text).then(
+      () => { note.textContent = `Copied ${state.runs.length} run${state.runs.length > 1 ? 's' : ''} with a header row. Paste into Excel or Google Sheets.`; },
+      fallback);
+  } catch (e) { fallback(); }
+}
+let clearTimer = null;
+function clearLog() {
+  const btn = $('clearBtn');
+  if (!clearTimer) {
+    btn.textContent = 'Click again to clear';
+    clearTimer = setTimeout(() => { clearTimer = null; btn.textContent = 'Clear log'; }, 3000);
+    return;
+  }
+  clearTimeout(clearTimer); clearTimer = null; btn.textContent = 'Clear log';
+  state.runs = []; save();
+  $('copyFallback').hidden = true;
+  $('logNote').textContent = 'Log cleared. Run numbers start again at 1.';
+  renderLog(); updateStats(); kick();
+}
+
+// ===================== Target challenge =====================
+function newTargets() {
+  const t = [];
+  let guard = 0;
+  while (t.length < 5 && guard++ < 1000) {
+    const d = Math.round(100 + Math.random() * 460);
+    if (t.every(x => Math.abs(x - d) >= 40)) t.push(d);
+  }
+  return t;
+}
+function startChallenge() {
+  state.challenge = { targets: newTargets(), i: 0, shots: [0, 0, 0, 0, 0], hit: [false, false, false, false, false], msg: '', tone: '', done: false };
+  fx.targetDropT0 = performance.now();
+  renderChallenge(); renderReadout(); validate(); kick();
+}
+function scoreChallenge(run) {
+  const c = state.challenge;
+  if (c.hit[c.i]) return;
+  c.shots[c.i]++;
+  if (!run.ok) { c.msg = `${resultLabel(run)}. That still counts as a throw.`; c.tone = 'miss'; return; }
+  const miss = run.d - c.targets[c.i];
+  if (Math.abs(miss) <= HIT_CM) {
+    c.hit[c.i] = true;
+    c.msg = `In the cup, ${Math.abs(miss).toFixed(1)} cm from center. Target ${c.i + 1} took ${c.shots[c.i]} throw${c.shots[c.i] > 1 ? 's' : ''}.`;
+    c.tone = 'hit';
+  } else {
+    c.msg = `${miss > 0 ? 'Long' : 'Short'} by ${Math.abs(miss).toFixed(1)} cm.`;
+    c.tone = 'miss';
+  }
+}
+function nextTarget() {
+  const c = state.challenge;
+  if (!c) return;
+  if (c.done) { startChallenge(); return; }
+  if (!c.hit[c.i]) return;
+  c.msg = ''; c.tone = '';
+  if (c.i >= 4) c.done = true; else { c.i++; fx.targetDropT0 = performance.now(); }
+  renderChallenge(); renderReadout(); validate(); kick();
+}
+function renderChallenge() {
+  const c = state.challenge;
+  $('chalIntro').hidden = !!c;
+  $('chalLive').hidden = !c;
+  if (!c) return;
+  const total = c.shots.reduce((a, b) => a + b, 0);
+  if (c.done) {
+    $('chalLabel').textContent = 'Round complete';
+    $('chalDist').textContent = total; $('chalUnit').textContent = total === 1 ? 'throw' : 'throws';
+    $('chalMsg').textContent = `All five targets hit in ${total} throws. A perfect round is 5.`; $('chalMsg').className = 'verdict hit';
+    $('chalNext').textContent = 'New round'; $('chalNext').disabled = false;
+  } else {
+    $('chalLabel').textContent = `Target ${c.i + 1} of 5`;
+    $('chalDist').textContent = c.targets[c.i]; $('chalUnit').textContent = 'cm';
+    $('chalMsg').textContent = c.msg || 'Fire when ready. The target cup is on the range above.';
+    $('chalMsg').className = `verdict ${c.tone || ''}`;
+    $('chalNext').textContent = c.i >= 4 ? 'Finish round' : 'Next target';
+    $('chalNext').disabled = !c.hit[c.i];
+  }
+  $('chalList').innerHTML = c.targets.map((d, i) => {
+    const cls = c.hit[i] ? 'done' : (!c.done && i === c.i ? 'now' : '');
+    const st = c.hit[i] ? `hit in ${c.shots[i]}` : (!c.done && i === c.i ? (c.shots[i] ? `${c.shots[i]} so far` : 'current') : 'waiting');
+    return `<li class="${cls}"><span>Target ${i + 1}</span><span>${d} cm</span><span class="st">${st}</span></li>`;
+  }).join('') + `<li><span>Total</span><span></span><span class="st">${total} throw${total === 1 ? '' : 's'}</span></li>`;
+}
+
+// ===================== Shared drawing helpers =====================
+const C = {};
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ['bg', 'panel', 'wall', 'floor', 'ink', 'muted', 'line', 'tape', 'tape-ink', 'rubber', 'target', 'hit', 'wood', 'wood-edge', 'hole', 'steel', 'ball', 'dust']) C[k] = cs.getPropertyValue(`--${k}`).trim();
+}
+function pathAt(path, t) {
+  let lo = 0, hi = path.length - 1;
+  if (t >= path[hi].t) return path[hi];
+  if (t <= path[0].t) return path[0];
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (path[mid].t <= t) lo = mid; else hi = mid; }
+  const a = path[lo], b = path[hi], f = (t - a.t) / ((b.t - a.t) || 1);
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, t };
+}
+function geomFromSettings(s) { return { pegR: GEOM.pegR[s.peg - 1], cupR: GEOM.cupR[s.cup - 1], hook: GEOM.hook[s.hook - 1], stopB: GEOM.stop[s.stop - 1], ball: s.ball }; }
+function geomFromDisp() { return { pegR: disp.pegR, cupR: disp.cupR, hook: { x: 0.28, y: disp.hookY }, stopB: disp.stopB, ball: state.s.ball }; }
+function ballInCupPos(g, beta) {
+  const br = BALLS[g.ball].d / 2;
+  const n = { x: Math.cos(beta * D2R), y: Math.sin(beta * D2R) };
+  const base = armPoint(g.cupR, beta);
+  return { x: base.x + n.x * (0.01 + br), y: base.y + n.y * (0.01 + br) };
+}
+// What the range should show for the ball right now: position, kind, whether it sits on the range (not in the catapult cup) and whether it is inside a target cup.
+function rangeBallState() {
+  const sh = shot, L = state.last, c = state.challenge;
+  if (sh) {
+    if (sh.ballInCup) return { pos: ballInCupPos(geomFromSettings(sh.s), sh.beta), kind: sh.s.ball, onRange: false, inTarget: false };
+    return { pos: sh.ballPos, kind: sh.s.ball, onRange: true, inTarget: sh.cup && sh.landed };
+  }
+  if (L && L.res.path) {
+    const cupStill = L.cup && c && !c.done && c.targets[c.i] === L.cupTarget;
+    const rp = L.rest || L.res.path[L.res.path.length - 1];
+    const r = BALLS[L.s.ball].d / 2;
+    return { pos: cupStill ? rp : { x: rp.x, y: Math.max(rp.y, r) }, kind: L.s.ball, onRange: true, inTarget: cupStill };
+  }
+  const g = geomFromDisp();
+  return { pos: ballInCupPos(g, disp.armB), kind: g.ball, onRange: false, inTarget: false };
+}
+function drawAll(now) {
+  const t = now ?? performance.now();
+  if (T3.ok) render3D(t);
+  else { drawRange2D(t); drawClose2D(); }
+}
+
+// ===================== 3D renderer (Three.js) =====================
+const T3 = { ok: false };
+const R_BOWL = 0.024;
+const ORBIT0 = { az: 0.55, el: 0.24, r: 1.4 };
+const orbit = { ...ORBIT0 };
+function seededRand(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function makeCanvasTex(w, h, draw) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.userData = { cv, draw };
+  draw(cv.getContext('2d'), w, h);
+  return tex;
+}
+function redrawTex(tex) { const { cv, draw } = tex.userData; draw(cv.getContext('2d'), cv.width, cv.height); tex.needsUpdate = true; }
+function drawWood(ctx, w, h) {
+  const rnd = seededRand(7);
+  ctx.fillStyle = C.wood; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = C['wood-edge'];
+  for (let i = 0; i < 46; i++) {
+    ctx.globalAlpha = 0.06 + rnd() * 0.14; ctx.lineWidth = 0.6 + rnd() * 2.2;
+    const y0 = rnd() * h, ph = rnd() * 6, amp = 1 + rnd() * 3;
+    ctx.beginPath(); ctx.moveTo(0, y0);
+    for (let x = 0; x <= w; x += 8) ctx.lineTo(x, y0 + Math.sin(x * 0.025 + ph) * amp);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawGrid(ctx, w, h) {
+  ctx.fillStyle = C.wall; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = C.muted; ctx.globalAlpha = 0.45; ctx.lineWidth = 3; ctx.strokeRect(0, 0, w, h); ctx.globalAlpha = 1;
+}
+function drawTape(ctx, w, h) {
+  ctx.fillStyle = C.tape; ctx.fillRect(0, 0, w, h);
+  const ppc = w / 715;
+  ctx.fillStyle = C['tape-ink'];
+  for (let c = 0; c <= 715; c += 2) {
+    const len = c % 100 === 0 ? 0.75 : c % 50 === 0 ? 0.55 : c % 10 === 0 ? 0.36 : 0.16;
+    const lw = c % 50 === 0 ? 4 : c % 10 === 0 ? 2.4 : 1.2;
+    ctx.fillRect(c * ppc - lw / 2, h * (1 - len), lw, h * len);
+  }
+  ctx.globalAlpha = 0.35; ctx.fillRect(0, 0, w, 2); ctx.fillRect(0, h - 2, w, 2); ctx.globalAlpha = 1;
+}
+function drawProtractor(ctx, w, h) {
+  const R = 0.53, s = w / 2 / R, cx = w / 2, cy = h / 2;
+  ctx.clearRect(0, 0, w, h);
+  const P = (r, b) => { const th = (90 + b) * D2R; return [cx + Math.cos(th) * r * s, cy - Math.sin(th) * r * s]; };
+  ctx.fillStyle = C.panel; ctx.globalAlpha = 0.38;
+  ctx.beginPath(); ctx.moveTo(cx, cy);
+  for (let b = GEOM.pull.min; b <= GEOM.pull.max; b++) { const [x, y] = P(R, b); ctx.lineTo(x, y); }
+  ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = C.ink; ctx.fillStyle = C.ink;
+  ctx.lineWidth = 2; ctx.beginPath();
+  for (let b = GEOM.pull.min; b <= GEOM.pull.max; b++) { const [x, y] = P(0.505, b); b === GEOM.pull.min ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+  ctx.stroke();
+  ctx.font = `600 17px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let b = GEOM.pull.min; b <= GEOM.pull.max; b += 1) {
+    const long = b % 10 === 0, mid = b % 5 === 0;
+    const [x1, y1] = P(0.505, b), [x2, y2] = P(long ? 0.47 : mid ? 0.482 : 0.493, b);
+    ctx.lineWidth = long ? 2.4 : 1.2; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    if (long) { const [tx, ty] = P(0.445, b); ctx.fillText(`${b}\u00B0`, tx, ty); }
+  }
+}
+
+function init3D() {
+  if (!window.THREE) return false;
+  let rR, rM;
+  try {
+    const mk = (cv) => {
+      const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+      r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+      return r;
+    };
+    rR = mk($('range')); rM = mk($('close'));
+  } catch (e) { return false; }
+  T3.rR = rR; T3.rM = rM; T3.size = {};
+  T3.v = new THREE.Vector3();
+  const scene = T3.scene = new THREE.Scene();
+  const aniso = Math.min(8, rR.capabilities.getMaxAnisotropy());
+
+  const tex = T3.tex = {};
+  tex.wood = makeCanvasTex(256, 64, drawWood);
+  tex.wood.wrapS = tex.wood.wrapT = THREE.RepeatWrapping;
+  tex.armWood = tex.wood.clone(); tex.armWood.center.set(0.5, 0.5); tex.armWood.rotation = Math.PI / 2; tex.armWood.needsUpdate = true;
+  tex.grid = makeCanvasTex(128, 128, drawGrid); tex.grid.wrapS = tex.grid.wrapT = THREE.RepeatWrapping; tex.grid.repeat.set(28, 10); tex.grid.anisotropy = aniso;
+  tex.tape = makeCanvasTex(4096, 64, drawTape); tex.tape.anisotropy = aniso;
+  tex.prot = makeCanvasTex(512, 512, drawProtractor);
+
+  const M = T3.M = {
+    wood: new THREE.MeshStandardMaterial({ map: tex.wood, roughness: 0.78 }),
+    armWood: new THREE.MeshStandardMaterial({ map: tex.armWood, roughness: 0.7 }),
+    steel: new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.75 }),
+    pin: new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.75 }),
+    cup: new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }),
+    hole: new THREE.MeshBasicMaterial(),
+    rubber: new THREE.MeshStandardMaterial({ roughness: 0.6 }),
+    floor: new THREE.MeshStandardMaterial({ roughness: 0.95 }),
+    wall: new THREE.MeshStandardMaterial({ map: tex.grid, roughness: 1 }),
+    tape: new THREE.MeshStandardMaterial({ map: tex.tape, roughness: 0.55 }),
+    prot: new THREE.MeshBasicMaterial({ map: tex.prot, transparent: true, side: THREE.DoubleSide, depthWrite: false }),
+    ballPlastic: new THREE.MeshStandardMaterial({ roughness: 0.28 }),
+    ballRubber: new THREE.MeshStandardMaterial({ roughness: 0.55 }),
+    ghost: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false }),
+    blur: [0.1, 0.17, 0.26].map(o => new THREE.MeshStandardMaterial({ map: tex.armWood, transparent: true, opacity: o, depthWrite: false })),
+    mark: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4 }),
+    flag: new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6 }),
+    pole: new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.4 }),
+    bar: new THREE.MeshBasicMaterial(),
+    target: new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5 }),
+    targetRing: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false }),
+    path: new THREE.LineDashedMaterial({ dashSize: 0.05, gapSize: 0.06, transparent: true, opacity: 0.55 }),
+  };
+  const add = (parent, geo, mat, x, y, z, shadow = true) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+    if (shadow) { m.castShadow = true; m.receiveShadow = true; }
+    parent.add(m); return m;
+  };
+  const holeGeo = new THREE.CircleGeometry(1, 18);
+  const alongZ = (m) => { m.rotation.x = Math.PI / 2; return m; };
+
+  // Catapult frame
+  const cat = new THREE.Group(); scene.add(cat);
+  add(cat, new THREE.BoxGeometry(0.56, 0.025, 0.16), M.wood, 0.06, 0.0125, 0);
+  add(cat, new THREE.BoxGeometry(0.115, 0.19, 0.012), M.wood, -0.0175, 0.12, -0.026);
+  add(cat, new THREE.BoxGeometry(0.07, 0.11, 0.012), M.wood, 0, 0.08, 0.026);
+  alongZ(add(cat, new THREE.CylinderGeometry(0.006, 0.006, 0.08, 18), M.steel, 0, GEOM.pivot.y, 0));
+  GEOM.stop.forEach(b => { const p = armPoint(0.075, b - 13); add(cat, holeGeo, M.hole, p.x, p.y, -0.0198, false).scale.setScalar(0.0045); });
+  T3.stopPin = alongZ(add(cat, new THREE.CylinderGeometry(0.0055, 0.0055, 0.05, 14), M.pin, 0, 0, -0.006));
+  add(cat, new THREE.BoxGeometry(0.03, 0.29, 0.05), M.wood, 0.28, 0.17, 0);
+  GEOM.hook.forEach(h => add(cat, holeGeo, M.hole, 0.28, h.y, 0.0252, false).scale.setScalar(0.005));
+  T3.hookPin = alongZ(add(cat, new THREE.CylinderGeometry(0.0045, 0.0045, 0.075, 12), M.steel, 0.28, 0.24, 0));
+  add(cat, new THREE.RingGeometry(0.06, 0.53, 72, 1, (90 + GEOM.pull.min) * D2R, (GEOM.pull.max - GEOM.pull.min) * D2R), M.prot, 0, GEOM.pivot.y, -0.042, false);
+
+  // Arm, with peg, cup and the holes for both
+  const armGeo = new THREE.BoxGeometry(0.02, 0.49, 0.022); armGeo.translate(0, 0.215, 0);
+  const arm = T3.arm = new THREE.Group(); arm.position.set(GEOM.pivot.x, GEOM.pivot.y, 0); scene.add(arm);
+  add(arm, armGeo, M.armWood, 0, 0, 0);
+  GEOM.pegR.forEach(r => add(arm, holeGeo, M.hole, 0, r, 0.0112, false).scale.setScalar(0.0035));
+  GEOM.cupR.forEach(r => add(arm, holeGeo, M.hole, 0, r, 0.0112, false).scale.setScalar(0.0025));
+  T3.pegPin = alongZ(add(arm, new THREE.CylinderGeometry(0.0045, 0.0045, 0.05, 12), M.steel, 0, 0.16, 0));
+  const prof = [];
+  for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI / 2; prof.push(new THREE.Vector2(R_BOWL * Math.sin(a) + 0.0005, -R_BOWL * Math.cos(a))); }
+  T3.cup = add(arm, new THREE.LatheGeometry(prof, 28), M.cup, 0.01 + R_BOWL, 0.39, 0);
+  T3.cup.rotation.z = -Math.PI / 2;
+  // Pull-back ghost (machine view only) and release blur copies
+  T3.ghost = new THREE.Group(); T3.ghost.position.copy(arm.position); scene.add(T3.ghost);
+  const gm = new THREE.Mesh(armGeo, M.ghost); gm.layers.set(2); T3.ghost.add(gm);
+  T3.blur = M.blur.map(mat => { const g = new THREE.Group(); g.position.copy(arm.position); g.add(new THREE.Mesh(armGeo, mat)); scene.add(g); g.visible = false; return g; });
+  // Rubber band: two strands
+  T3.band = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BufferGeometry(), M.rubber); m.castShadow = true; scene.add(m); return m; });
+  // Balls: true size in the machine view (layer 2), enlarged when small on the range (layer 1)
+  const sph = new THREE.SphereGeometry(1, 28, 18);
+  T3.ballM = new THREE.Mesh(sph, M.ballPlastic); T3.ballM.layers.set(2); T3.ballM.castShadow = true; scene.add(T3.ballM);
+  T3.ballR = new THREE.Mesh(sph, M.ballPlastic); T3.ballR.layers.set(1); T3.ballR.castShadow = true; scene.add(T3.ballR);
+
+  // Room: floor, gridded back wall, tape measure
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), M.floor); floor.rotation.x = -Math.PI / 2; floor.position.set(3.5, 0, 1); floor.receiveShadow = true; scene.add(floor);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(14, 5), M.wall); wall.position.set(3.5, 2.5, -0.9); wall.receiveShadow = true; scene.add(wall);
+  const tape = new THREE.Mesh(new THREE.PlaneGeometry(7.15, 0.18), M.tape); tape.rotation.x = -Math.PI / 2; tape.position.set(3.575, 0.0015, 0); tape.receiveShadow = true; scene.add(tape);
+
+  // Lights (lights must be on every layer to reach every camera)
+  T3.hemi = new THREE.HemisphereLight(0xffffff, 0x777777, 0.42); T3.hemi.layers.enableAll(); scene.add(T3.hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 0.62);
+  sun.position.set(1.2, 6, 5); sun.target.position.set(3, 0, 0); scene.add(sun.target);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 4, bottom: -4, near: 1, far: 20 });
+  sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0006;
+  sun.layers.enableAll(); scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.16); fill.position.set(-3, 2, 4); fill.layers.enableAll(); scene.add(fill);
+
+  // Range annotations
+  const markGeo = new THREE.CircleGeometry(1, 16);
+  T3.marks = Array.from({ length: 30 }, () => { const m = new THREE.Mesh(markGeo, M.mark); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.0025, 0.03); m.visible = false; scene.add(m); return m; });
+  T3.flag = new THREE.Group(); scene.add(T3.flag);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.22, 8), M.pole); pole.position.y = 0.11; pole.castShadow = true; T3.flag.add(pole);
+  const fs = new THREE.Shape(); fs.moveTo(0, 0); fs.lineTo(0.1, 0.035); fs.lineTo(0, 0.07); fs.closePath();
+  const fm = new THREE.Mesh(new THREE.ShapeGeometry(fs), M.flag); fm.position.set(0.004, 0.15, 0); fm.castShadow = true; T3.flag.add(fm);
+  T3.bar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.003, 0.014), M.bar); T3.bar.position.set(0, 0.002, 0.083); scene.add(T3.bar);
+  T3.target = new THREE.Group(); scene.add(T3.target);
+  const tc = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.034, 0.06, 28, 1, true), M.target); tc.position.y = 0.03; tc.castShadow = true; T3.target.add(tc);
+  const tb = new THREE.Mesh(new THREE.CircleGeometry(0.034, 24), M.target); tb.rotation.x = -Math.PI / 2; tb.position.y = 0.001; T3.target.add(tb);
+  T3.targetRing = new THREE.Mesh(new THREE.RingGeometry(0.075, 0.09, 40), M.targetRing); T3.targetRing.rotation.x = -Math.PI / 2; T3.targetRing.position.y = 0.003; scene.add(T3.targetRing);
+  T3.pathLine = new THREE.Line(new THREE.BufferGeometry(), M.path); T3.pathLine.layers.set(1); T3.pathLine.frustumCulled = false; scene.add(T3.pathLine); T3.pathRes = undefined;
+  T3.trail = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(sph, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); m.layers.set(1); m.visible = false; scene.add(m); return m; });
+  const pg = new THREE.BoxGeometry(1, 1, 1);
+  T3.parts = Array.from({ length: 48 }, () => { const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial()); m.visible = false; scene.add(m); return m; });
+  const rg = new THREE.RingGeometry(0.88, 1, 48);
+  T3.rings = Array.from({ length: 4 }, () => { const m = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.y = 0.004; m.visible = false; scene.add(m); return m; });
+
+  // Cameras
+  T3.camR = new THREE.PerspectiveCamera(24, 3, 0.1, 60); T3.camR.layers.enable(1);
+  T3.camM = new THREE.PerspectiveCamera(30, 1.45, 0.02, 30); T3.camM.layers.enable(2);
+  T3.orbitTarget = new THREE.Vector3(-0.07, 0.25, 0);
+  placeMachineCam();
+
+  // Overlay labels for the range
+  const ov = T3.ov = $('rangeOv'); ov.hidden = false;
+  const span = (cls) => { const s = document.createElement('span'); s.className = cls; s.hidden = true; ov.appendChild(s); return s; };
+  T3.ticks = Array.from({ length: 16 }, () => span('tk'));
+  T3.distEl = span('lab'); T3.tgtEl = span('tgt'); T3.floats = new Map(); T3.span = span;
+
+  bindOrbit();
+  applyTheme3D();
+  T3.ok = true;
+  return true;
+}
+function applyTheme3D() {
+  const M = T3.M;
+  T3.scene.background = new THREE.Color(C.wall);
+  M.floor.color.set(C.floor); M.steel.color.set(C.steel); M.pin.color.set(C.steel); M.pin.emissive.set(C.tape); M.cup.color.set(C.steel);
+  M.hole.color.set(C.hole); M.rubber.color.set(C.rubber); M.ballPlastic.color.set(C.ball); M.ballRubber.color.set(C.rubber);
+  M.ghost.color.set(C.muted); M.mark.color.set(C.ink); M.flag.color.set(C.rubber); M.pole.color.set(C.ink); M.bar.color.set(C.rubber);
+  M.path.color.set(C.ink);
+  T3.trail.forEach(m => m.material.color.set(C.tape));
+  T3.hemi.groundColor.set(C.floor);
+  for (const k of ['wood', 'grid', 'tape', 'prot']) redrawTex(T3.tex[k]);
+  T3.tex.armWood.needsUpdate = true;
+}
+function placeMachineCam() {
+  const cam = T3.camM, t = T3.orbitTarget, { az, el, r } = orbit;
+  cam.position.set(t.x + r * Math.sin(az) * Math.cos(el), t.y + r * Math.sin(el), t.z + r * Math.cos(az) * Math.cos(el));
+  cam.lookAt(t);
+}
+function bindOrbit() {
+  const cv = $('close'), reset = $('viewReset');
+  cv.classList.add('orbit'); cv.tabIndex = 0;
+  cv.setAttribute('aria-label', 'Close-up of the catapult. Drag or use the arrow keys to turn it.');
+  $('machineCap').textContent = 'Drag to turn the machine around. The faint arm marks the pull-back position on the protractor; the band runs from the peg on the arm to the hook on the front post, and the arm stops against the pin by the pivot.';
+  const moved = () => { reset.hidden = Math.abs(orbit.az - ORBIT0.az) < 0.01 && Math.abs(orbit.el - ORBIT0.el) < 0.01; placeMachineCam(); redrawIdle(); };
+  let drag = null;
+  cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, az: orbit.az, el: orbit.el }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    orbit.az = drag.az - (e.clientX - drag.x) * 0.009;
+    orbit.el = clamp(drag.el + (e.clientY - drag.y) * 0.006, 0.02, 1.25);
+    moved();
+  });
+  const end = () => { drag = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('dblclick', () => { Object.assign(orbit, ORBIT0); moved(); });
+  cv.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if (k === 'ArrowLeft') orbit.az += 0.12; else if (k === 'ArrowRight') orbit.az -= 0.12;
+    else if (k === 'ArrowUp') orbit.el = clamp(orbit.el + 0.08, 0.02, 1.25); else if (k === 'ArrowDown') orbit.el = clamp(orbit.el - 0.08, 0.02, 1.25);
+    else return;
+    e.preventDefault(); moved();
+  });
+  reset.addEventListener('click', () => { Object.assign(orbit, ORBIT0); moved(); });
+}
+function fitRangeCam(aspect) {
+  const cam = T3.camR; cam.aspect = aspect;
+  const tx = 3.3, ty = 0.8, half = 3.95;
+  const tv = Math.tan(cam.fov * D2R / 2);
+  const d = Math.max(half / (tv * aspect), 1.4 / tv);
+  const e = 21 * D2R;
+  cam.position.set(tx, ty + d * Math.sin(e), d * Math.cos(e));
+  cam.lookAt(tx, ty, 0);
+  cam.updateProjectionMatrix();
+}
+function size3D(key, renderer, cv, cam, onAspect) {
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return false;
+  const sig = `${w}x${h}x${window.devicePixelRatio}`;
+  if (T3.size[key] !== sig) {
+    T3.size[key] = sig;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    cam.aspect = w / h;
+    onAspect(w / h);
+    cam.updateProjectionMatrix();
+  }
+  return true;
+}
+function poseMachine(g, beta, sh) {
+  T3.arm.rotation.z = beta * D2R;
+  T3.pegPin.position.y = g.pegR;
+  T3.cup.position.y = g.cupR;
+  T3.hookPin.position.y = g.hook.y;
+  const pin = armPoint(0.075, g.stopB - 13);
+  T3.stopPin.position.set(pin.x, pin.y, -0.006);
+  T3.M.pin.emissiveIntensity = sh ? sh.pinFlash * 1.3 : 0;
+  const ghostB = sh ? null : disp.pullB;
+  T3.ghost.visible = ghostB != null;
+  if (ghostB != null) T3.ghost.rotation.z = ghostB * D2R;
+  const tr = sh ? sh.trailBetas : [];
+  T3.blur.forEach((grp, i) => { const b = tr[tr.length - 3 + i]; grp.visible = b != null; if (b != null) grp.rotation.z = b * D2R; });
+  // Band strands: thinner when stretched, vibrating after the pin strike
+  const tw = sh ? sh.twang : 0;
+  const key = `${g.pegR.toFixed(5)}|${g.hook.y.toFixed(5)}|${beta.toFixed(3)}|${tw.toFixed(3)}`;
+  if (key !== T3.bandKey) {
+    T3.bandKey = key;
+    const peg = armPoint(g.pegR, beta), hk = { x: 0.27, y: g.hook.y };
+    const len = Math.hypot(hk.x - peg.x, hk.y - peg.y);
+    const thin = Math.sqrt(GEOM.band.l0 / Math.max(len, GEOM.band.l0));
+    const nx = -(hk.y - peg.y) / len, ny = (hk.x - peg.x) / len;
+    [-0.018, 0.018].forEach((z, j) => {
+      const pts = [];
+      for (let i = 0; i <= 8; i++) {
+        const u = i / 8, off = tw * 0.014 * Math.sin(Math.PI * u) * (j ? 1 : -0.8);
+        pts.push(new THREE.Vector3(peg.x + (hk.x - peg.x) * u + nx * off, peg.y + (hk.y - peg.y) * u + ny * off, z));
+      }
+      const m = T3.band[j];
+      m.geometry.dispose();
+      m.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0026 * thin, 6, false);
+    });
+  }
+}
+function setBall(mesh, pos, kind, scale) {
+  mesh.visible = !!pos;
+  if (!pos) return;
+  const r = BALLS[kind].d / 2;
+  mesh.material = kind === 'rubber' ? T3.M.ballRubber : T3.M.ballPlastic;
+  mesh.position.set(pos.x, pos.y, 0);
+  mesh.scale.setScalar(r * scale);
+}
+function rangePPM() {
+  const W = $('range').clientWidth, v = T3.v, cam = T3.camR;
+  v.set(3.3, 0, 0).project(cam); const a = v.x;
+  v.set(4.3, 0, 0).project(cam); const b = v.x;
+  return Math.abs(b - a) / 2 * W;
+}
+function render3D(now) {
+  if (!size3D('R', T3.rR, $('range'), T3.camR, fitRangeCam)) return;
+  size3D('M', T3.rM, $('close'), T3.camM, placeMachineCam);
+  const sh = shot, L = state.last, c = state.challenge;
+  const g = sh ? geomFromSettings(sh.s) : geomFromDisp();
+  const beta = sh ? sh.beta : disp.armB;
+  poseMachine(g, beta, sh);
+  const ppm = rangePPM();
+  const ann = clamp(120 / ppm, 1, 3);   // keeps small range markers readable on narrow screens
+
+  // Machine-view ball: in the cup unless it is in flight
+  const mPos = sh && !sh.ballInCup ? sh.ballPos : ballInCupPos(g, beta);
+  setBall(T3.ballM, mPos, sh ? sh.s.ball : g.ball, 1);
+  // Range-view ball
+  const rb = rangeBallState();
+  const br = BALLS[rb.kind].d / 2;
+  const sc = rb.onRange && !rb.inTarget ? Math.max(1, 3.5 / (br * ppm)) : 1;
+  setBall(T3.ballR, rb.pos && rb.onRange && !rb.inTarget ? { x: rb.pos.x, y: Math.max(rb.pos.y, br * sc) } : rb.pos, rb.kind, sc);
+
+  // Earlier landings
+  const recent = state.runs.filter(r => r.ok).slice(-30);
+  T3.marks.forEach((m, i) => { const r = recent[i]; m.visible = !!r; if (r) { m.position.x = r.d / 100; m.scale.setScalar(0.011 * ann); } });
+
+  // Touchdown flag and measuring bar
+  const showFlag = !!(L && L.res.ok && !(sh && !sh.committed));
+  T3.flag.visible = T3.bar.visible = showFlag;
+  let flagU = 1;
+  if (showFlag) {
+    const x = L.res.distance;
+    flagU = clamp((now - fx.measureT0) / 450, 0, 1);
+    const pop = flagU < 1 ? Math.max(0.001, easeOutBack(clamp(flagU * 1.6, 0, 1))) : 1;
+    T3.flag.position.set(x, 0, 0); T3.flag.scale.setScalar(pop * ann);
+    const len = Math.max(0.001, x * easeOut(flagU));
+    T3.bar.scale.x = len; T3.bar.position.x = len / 2;
+  }
+
+  // Trajectory (dashed) and comet trail
+  const flightRes = sh && sh.res.path && !sh.ballInCup ? sh.res : (!sh && L && L.res.path ? L.res : null);
+  if (flightRes !== T3.pathRes) {
+    T3.pathRes = flightRes;
+    if (flightRes) {
+      T3.pathLine.geometry.dispose();
+      T3.pathLine.geometry = new THREE.BufferGeometry().setFromPoints(flightRes.path.map(p => new THREE.Vector3(p.x, p.y, 0)));
+      T3.pathLine.computeLineDistances();
+    }
+  }
+  T3.pathLine.visible = !!flightRes;
+  if (flightRes) {
+    let n = flightRes.path.length;
+    if (sh && sh.flying) { n = 0; while (n < flightRes.path.length && flightRes.path[n].t <= sh.ft) n++; }
+    T3.pathLine.geometry.setDrawRange(0, n);
+  }
+  const N = T3.trail.length;
+  T3.trail.forEach((m, i) => {
+    if (!(sh && sh.flying)) { m.visible = false; return; }
+    const t = sh.ft - 0.16 * (1 - i / N);
+    if (t < 0) { m.visible = false; return; }
+    const p = pathAt(sh.res.path, t), bbr = BALLS[sh.s.ball].d / 2, s2 = Math.max(1, 3.5 / (bbr * ppm));
+    m.visible = true; m.position.set(p.x, p.y, 0);
+    m.scale.setScalar(bbr * s2 * (0.35 + 0.6 * i / N)); m.material.opacity = 0.08 + 0.55 * i / N;
+  });
+
+  // Target cup
+  const live = !!(c && !c.done);
+  T3.target.visible = T3.targetRing.visible = live;
+  let tgtDrop = 0;
+  if (live) {
+    const x = c.targets[c.i] / 100, du = clamp((now - fx.targetDropT0) / 650, 0, 1), wu = (now - fx.cupWobbleT0) / 900;
+    tgtDrop = (1 - easeOutBounce(du)) * 1.6;
+    T3.target.position.set(x, tgtDrop, 0);
+    T3.target.rotation.z = wu >= 0 && wu < 1 ? 0.3 * Math.exp(-4 * wu) * Math.sin(wu * 28) : 0;
+    T3.target.scale.setScalar(ann);
+    T3.targetRing.position.x = x; T3.targetRing.scale.setScalar(ann); T3.targetRing.material.opacity = 0.55 * du;
+    const col = c.hit[c.i] ? C.hit : C.target;
+    T3.M.target.color.set(col); T3.targetRing.material.color.set(col);
+  }
+
+  // Particles and impact rings
+  T3.parts.forEach((m, i) => {
+    const p = fx.parts[i]; m.visible = !!p;
+    if (!p) return;
+    m.position.set(p.x, p.y, ((i % 5) - 2) * 0.02);
+    m.scale.setScalar(Math.max(0.002, p.size * 1.4 / ppm * (1 - p.life / p.max)));
+    m.rotation.set(p.life * p.spin, p.life * p.spin * 0.7, 0);
+    m.material.color.set(p.color);
+  });
+  T3.rings.forEach((m, i) => {
+    const r = fx.rings[i]; m.visible = !!r;
+    if (!r) return;
+    const u = clamp((now - r.t0) / r.dur, 0, 1), R = Math.max(0.001, r.maxR * easeOut(u) * ann);
+    m.scale.set(R, R, 1); m.position.x = r.x; m.material.opacity = 0.8 * (1 - u); m.material.color.set(r.color);
+  });
+
+  T3.rR.render(T3.scene, T3.camR);
+  T3.rM.render(T3.scene, T3.camM);
+  updateOverlay(now, L, c, showFlag, flagU, live, tgtDrop, ann);
+}
+function updateOverlay(now, L, c, showFlag, flagU, live, tgtDrop, ann) {
+  const cv = $('range'), W = cv.clientWidth, H = cv.clientHeight, v = T3.v, cam = T3.camR;
+  const proj = (x, y, z) => { v.set(x, y, z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
+  const place = (el, x, y, anchor) => { el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) ${anchor}`; };
+  // Tape numbers along the near edge of the tape
+  const [a0] = proj(0, 0, 0.09), [a1] = proj(0.5, 0, 0.09);
+  const step = (a1 - a0) >= 34 ? 50 : 100;
+  let k = 0;
+  for (let cm = step; cm < 715 && k < T3.ticks.length; cm += step) {
+    const [x, y] = proj(cm / 100, 0, 0.09), el = T3.ticks[k++];
+    el.hidden = false; el.textContent = cm; place(el, x, y + 2, 'translate(-50%, 0)');
+  }
+  for (; k < T3.ticks.length; k++) T3.ticks[k].hidden = true;
+  // Distance at the flag
+  const la = flagU >= 1 ? 1 : clamp((flagU - 0.4) / 0.4, 0, 1);
+  if (showFlag && la > 0) {
+    const [x, y] = proj(L.res.distance, 0.24 * ann, 0);
+    T3.distEl.hidden = false; T3.distEl.textContent = `${(L.res.distance * 100).toFixed(1)} cm`; T3.distEl.style.opacity = la;
+    place(T3.distEl, clamp(x, 40, W - 40), y - 4, 'translate(-50%, -100%)');
+  } else T3.distEl.hidden = true;
+  // Target label
+  if (live) {
+    const [x, y] = proj(c.targets[c.i] / 100, 0.07 * ann + tgtDrop, 0);
+    T3.tgtEl.hidden = false; T3.tgtEl.textContent = `Target ${c.targets[c.i]} cm`; T3.tgtEl.classList.toggle('hit', c.hit[c.i]);
+    T3.tgtEl.style.opacity = clamp((now - fx.targetDropT0) / 400, 0, 1);
+    place(T3.tgtEl, clamp(x, 50, W - 50), y - 6, 'translate(-50%, -100%)');
+  } else T3.tgtEl.hidden = true;
+  // Floating labels
+  const alive = new Set(fx.labels);
+  for (const [l, el] of T3.floats) if (!alive.has(l)) { el.remove(); T3.floats.delete(l); }
+  for (const l of fx.labels) {
+    let el = T3.floats.get(l);
+    if (!el) { el = T3.span(`fl${l.big ? ' big' : ''}`); el.textContent = l.text; el.style.color = l.color; el.hidden = false; T3.floats.set(l, el); }
+    const u = (now - l.t0) / l.dur;
+    const [x, y] = proj(l.x, l.y * ann + 0.25 * easeOut(u), 0);
+    const sc = u < 0.15 ? Math.max(0.01, easeOutBack(u / 0.15)) : 1;
+    el.style.opacity = u < 0.7 ? 1 : Math.max(0, 1 - (u - 0.7) / 0.3);
+    place(el, clamp(x, 60, W - 60), y, `translate(-50%, -50%) scale(${sc.toFixed(3)})`);
+  }
+}
+
+// ===================== 2D fallback renderer =====================
+function fitCanvas(cv) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return dpr;
+}
+function drawMachine2D(ctx, P, k, g, o) {
+  const dpr = o.dpr, beta = o.beta;
+  const px = (w, min) => Math.max(w * k, min * dpr);
+  const rect = (x0, y0, x1, y1) => {
+    const [a, b] = P(x0, y1), [c, d] = P(x1, y0);
+    ctx.fillStyle = C.wood; ctx.fillRect(a, b, c - a, d - b);
+    if (o.detail) { ctx.strokeStyle = C['wood-edge']; ctx.lineWidth = dpr; ctx.strokeRect(a, b, c - a, d - b); }
+  };
+  const line = (p, q, w, color, dash, alpha) => {
+    const [a, b] = P(p.x, p.y), [c, d] = P(q.x, q.y);
+    ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round';
+    if (alpha != null) ctx.globalAlpha = alpha;
+    if (dash) ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); ctx.restore();
+  };
+  const dot = (p, r, fill, stroke) => {
+    const [a, b] = P(p.x, p.y);
+    ctx.beginPath(); ctx.arc(a, b, r, 0, Math.PI * 2);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(1, 0.9 * dpr); ctx.stroke(); }
+  };
+  const pv = GEOM.pivot;
+  if (o.detail) {
+    ctx.save();
+    ctx.strokeStyle = C.muted; ctx.fillStyle = C.muted; ctx.lineWidth = dpr;
+    ctx.beginPath();
+    for (let b = GEOM.pull.min; b <= GEOM.pull.max; b += 1) { const p = armPoint(0.5, b); const [a, c] = P(p.x, p.y); b === GEOM.pull.min ? ctx.moveTo(a, c) : ctx.lineTo(a, c); }
+    ctx.stroke();
+    ctx.font = `${Math.max(9, 0.022 * k / dpr) * dpr}px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let b = GEOM.pull.min; b <= GEOM.pull.max; b += 5) {
+      const long = b % 10 === 0;
+      line(armPoint(0.5, b), armPoint(long ? 0.475 : 0.487, b), dpr, C.muted);
+      if (long) { const p = armPoint(0.535, b); const [a, c] = P(p.x, p.y); ctx.fillText(`${b}\u00B0`, a, c); }
+    }
+    ctx.restore();
+    line({ x: -0.62, y: 0 }, { x: 0.4, y: 0 }, dpr, C.line);
+  }
+  rect(-0.22, 0, 0.34, 0.025);
+  rect(-0.025, 0.025, 0.025, pv.y);
+  rect(0.265, 0.025, 0.295, 0.315);
+  if (o.detail) GEOM.hook.forEach((h) => dot(h, px(0.005, 1.5), C.panel, C.steel));
+  dot(g.hook, px(0.007, 2), C.steel, C.steel);
+  const pinAt = (b) => armPoint(0.075, b - 13);
+  if (o.detail) GEOM.stop.forEach((b) => dot(pinAt(b), px(0.0045, 1.5), C.wood, C['wood-edge']));
+  const pin = pinAt(g.stopB);
+  if (o.pinFlash > 0) { ctx.save(); ctx.globalAlpha = o.pinFlash; dot(pin, px(0.02 + 0.02 * (1 - o.pinFlash), 4), null, C.tape); ctx.restore(); }
+  dot(pin, px(0.0065, 1.5), o.pinFlash > 0.3 ? C.tape : C.steel);
+  if (o.ghost != null) {
+    line(armPoint(g.pegR, o.ghost), g.hook, px(0.003, 1.2), C.rubber, [4 * dpr, 4 * dpr], 0.7);
+    line(armPoint(-0.03, o.ghost), armPoint(GEOM.armLen, o.ghost), px(0.006, 1.5), C.muted, [6 * dpr, 5 * dpr]);
+  }
+  const peg = armPoint(g.pegR, beta), hk = g.hook;
+  const len = Math.hypot(hk.x - peg.x, hk.y - peg.y);
+  const thin = Math.sqrt(GEOM.band.l0 / Math.max(len, GEOM.band.l0));
+  const nx = -(hk.y - peg.y) / len, ny = (hk.x - peg.x) / len;
+  ctx.save(); ctx.strokeStyle = C.rubber; ctx.lineWidth = px(0.0055 * thin, 1.3 * thin); ctx.lineCap = 'round'; ctx.beginPath();
+  for (let i = 0; i <= 24; i++) {
+    const u = i / 24, off = (o.twang || 0) * 0.014 * Math.sin(Math.PI * u);
+    const [x, y] = P(peg.x + (hk.x - peg.x) * u + nx * off, peg.y + (hk.y - peg.y) * u + ny * off);
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.stroke(); ctx.restore();
+  if (o.trail && o.trail.length) o.trail.forEach((b, i) => line(armPoint(-0.03, b), armPoint(GEOM.armLen, b), px(0.02, 2.5), C['wood-edge'], null, 0.1 + 0.08 * i));
+  line(armPoint(-0.03, beta), armPoint(GEOM.armLen, beta), px(0.02, 2.5), C['wood-edge']);
+  if (o.detail) {
+    GEOM.pegR.forEach((r) => dot(armPoint(r, beta), px(0.004, 1.2), C.wood));
+    GEOM.cupR.forEach((r) => dot(armPoint(r, beta), px(0.0035, 1), C.wood));
+  }
+  dot(peg, px(0.0065, 1.4), C.steel);
+  const br = BALLS[g.ball].d / 2;
+  const n = { x: Math.cos(beta * D2R), y: Math.sin(beta * D2R) };
+  const bc = ballInCupPos(g, beta);
+  if (o.detail || k * 0.03 > 3) {
+    ctx.save(); ctx.strokeStyle = C.steel; ctx.lineWidth = px(0.004, 1.2); ctx.beginPath();
+    const ang0 = Math.atan2(-n.y, -n.x);
+    for (let i = 0; i <= 16; i++) {
+      const a = ang0 - Math.PI / 2 + Math.PI * i / 16;
+      const [x, y] = P(bc.x + Math.cos(a) * (br + 0.004), bc.y + Math.sin(a) * (br + 0.004)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.stroke(); ctx.restore();
+  }
+  if (o.ball) drawBall2D(ctx, P, k, bc, g.ball, dpr, 2);
+  dot(pv, px(0.009, 2), C.steel, C['wood-edge']);
+}
+function drawBall2D(ctx, P, k, p, kind, dpr, minR) {
+  const [a, b] = P(p.x, p.y);
+  ctx.beginPath(); ctx.arc(a, b, Math.max(BALLS[kind].d / 2 * k, minR * dpr), 0, Math.PI * 2);
+  ctx.fillStyle = kind === 'rubber' ? C.rubber : C.ball; ctx.fill();
+  ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(1, dpr); ctx.stroke();
+}
+const RANGE = { x0: -0.5, x1: 7.15 };
+function drawRange2D(now) {
+  const cv = $('range'); if (!cv.clientWidth) return;
+  const dpr = fitCanvas(cv), ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, tapeH = 22 * dpr, padX = 6 * dpr;
+  const k = (W - 2 * padX) / (RANGE.x1 - RANGE.x0);
+  const floorY = H - tapeH - 5 * dpr;
+  const P = (x, y) => [padX + (x - RANGE.x0) * k, floorY - y * k];
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = C.wall; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.strokeStyle = C.line; ctx.lineWidth = dpr;
+  for (let x = 0; x <= 7; x += 0.5) { const [a] = P(x, 0); ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(a, floorY); ctx.stroke(); }
+  for (let y = 0.5; y * k < floorY; y += 0.5) { const [, b] = P(0, y); ctx.beginPath(); ctx.moveTo(0, b); ctx.lineTo(W, b); ctx.stroke(); }
+  ctx.restore();
+  ctx.fillStyle = C.ink; ctx.fillRect(0, floorY, W, Math.max(1, dpr));
+  const [t0] = P(0, 0), [t1] = P(RANGE.x1, 0);
+  ctx.fillStyle = C.tape; ctx.fillRect(t0, floorY + dpr, t1 - t0, tapeH);
+  ctx.save(); ctx.strokeStyle = C['tape-ink']; ctx.fillStyle = C['tape-ink'];
+  const showMinor = k * 0.1 >= 5 * dpr, labelStep = k * 0.5 >= 46 * dpr ? 50 : 100;
+  ctx.font = `500 ${10 * dpr}px ${MONO}`; ctx.textBaseline = 'bottom'; ctx.textAlign = 'left';
+  for (let c = 0; c <= 710; c += 10) {
+    const major = c % 100 === 0, mid = c % 50 === 0;
+    if (!mid && !showMinor) continue;
+    const [a] = P(c / 100, 0);
+    ctx.lineWidth = (mid ? 1.2 : 0.8) * dpr;
+    ctx.beginPath(); ctx.moveTo(a, floorY + dpr); ctx.lineTo(a, floorY + dpr + tapeH * (major ? 0.55 : mid ? 0.4 : 0.22)); ctx.stroke();
+    if (c % labelStep === 0 && c > 0 && c < 710) ctx.fillText(String(c), a + 2.5 * dpr, floorY + tapeH - 1 * dpr);
+  }
+  ctx.restore();
+  const L = state.last, sh = shot, c = state.challenge;
+  ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = C.muted;
+  for (const r of state.runs.filter(r => r.ok).slice(-30)) { const [a] = P(r.d / 100, 0); ctx.beginPath(); ctx.arc(a, floorY - 2.5 * dpr, 2.5 * dpr, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+  if (L && L.res.ok && !(sh && !sh.committed)) {
+    const x = L.res.distance, u = clamp((now - fx.measureT0) / 450, 0, 1);
+    const [a0] = P(0, 0), [a1] = P(x * easeOut(u), 0);
+    ctx.fillStyle = C.rubber; ctx.fillRect(a0, floorY + dpr, a1 - a0, 3 * dpr);
+    const pop = u < 1 ? easeOutBack(clamp(u * 1.6, 0, 1)) : 1, [pxl] = P(x, 0), hgt = 18 * dpr * pop;
+    ctx.save(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4 * dpr; ctx.beginPath(); ctx.moveTo(pxl, floorY); ctx.lineTo(pxl, floorY - hgt); ctx.stroke();
+    ctx.fillStyle = C.rubber; ctx.beginPath(); ctx.moveTo(pxl, floorY - hgt); ctx.lineTo(pxl + 9 * dpr * pop, floorY - hgt + 3.5 * dpr * pop); ctx.lineTo(pxl, floorY - hgt + 7 * dpr * pop); ctx.closePath(); ctx.fill(); ctx.restore();
+    const la = u >= 1 ? 1 : clamp((u - 0.4) / 0.4, 0, 1);
+    if (la > 0) {
+      const text = `${(x * 100).toFixed(1)} cm`;
+      ctx.save(); ctx.font = `600 ${12 * dpr}px ${MONO}`; ctx.textBaseline = 'bottom';
+      const tw = ctx.measureText(text).width, tx = clamp(pxl - tw / 2, 4 * dpr, W - tw - 4 * dpr), ty = floorY - 22 * dpr;
+      ctx.fillStyle = C.wall; ctx.globalAlpha = 0.85 * la; ctx.fillRect(tx - 3 * dpr, ty - 14 * dpr, tw + 6 * dpr, 15 * dpr);
+      ctx.globalAlpha = la; ctx.fillStyle = C.ink; ctx.fillText(text, tx, ty); ctx.restore();
+    }
+  }
+  const flightRes = sh && sh.res.path && !sh.ballInCup ? sh.res : (!sh && L && L.res.path ? L.res : null);
+  if (flightRes) {
+    const upto = sh && sh.flying ? sh.ft : Infinity;
+    ctx.save(); ctx.strokeStyle = C.ink; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.2 * dpr; ctx.setLineDash([2 * dpr, 4 * dpr]); ctx.beginPath();
+    let started = false;
+    for (const p of flightRes.path) { if (p.t > upto) break; const [a, b] = P(p.x, p.y); if (started) ctx.lineTo(a, b); else { ctx.moveTo(a, b); started = true; } }
+    ctx.stroke(); ctx.restore();
+  }
+  const g = sh ? geomFromSettings(sh.s) : geomFromDisp();
+  const rb = rangeBallState();
+  drawMachine2D(ctx, P, k, g, { dpr, detail: false, beta: sh ? sh.beta : disp.armB, ghost: null, ball: !rb.onRange, twang: sh ? sh.twang : 0, pinFlash: 0, trail: sh ? sh.trailBetas : null });
+  if (rb.onRange && rb.pos) drawBall2D(ctx, P, k, rb.pos, rb.kind, dpr, 3.5);
+  if (c && !c.done) {
+    const [a] = P(c.targets[c.i] / 100, 0), col = c.hit[c.i] ? C.hit : C.target;
+    const cw = Math.max(0.09 * k, 10 * dpr), ch = Math.max(0.06 * k, 7 * dpr);
+    ctx.fillStyle = col; ctx.beginPath();
+    ctx.moveTo(a - cw / 2, floorY - ch); ctx.lineTo(a + cw / 2, floorY - ch); ctx.lineTo(a + cw * 0.38, floorY); ctx.lineTo(a - cw * 0.38, floorY); ctx.closePath(); ctx.fill();
+    ctx.font = `600 ${11 * dpr}px ${MONO}`; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+    ctx.fillText(`Target ${c.targets[c.i]} cm`, clamp(a, 50 * dpr, W - 50 * dpr), 4 * dpr);
+  }
+  for (const p of fx.parts) { const [a, b] = P(p.x, p.y); ctx.globalAlpha = 1 - p.life / p.max; ctx.fillStyle = p.color; ctx.fillRect(a - p.size * dpr / 2, b - p.size * dpr / 2, p.size * dpr, p.size * dpr); }
+  ctx.globalAlpha = 1;
+  for (const l of fx.labels) {
+    const u = (now - l.t0) / l.dur, [a, b] = P(l.x, l.y + 0.25 * easeOut(u));
+    ctx.globalAlpha = u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3; ctx.font = `700 ${(l.big ? 16 : 12) * dpr}px ${MONO}`; ctx.textAlign = 'center'; ctx.fillStyle = l.color; ctx.fillText(l.text, clamp(a, 60 * dpr, W - 60 * dpr), b);
+  }
+  ctx.globalAlpha = 1;
+}
+const CLOSE = { x0: -0.62, x1: 0.40, y0: -0.04, y1: 0.64 };
+function drawClose2D() {
+  const cv = $('close'); if (!cv.clientWidth) return;
+  const dpr = fitCanvas(cv), ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, { x0, x1, y0, y1 } = CLOSE;
+  const k = Math.min(W / (x1 - x0), H / (y1 - y0));
+  const ox = (W - (x1 - x0) * k) / 2, oy = (H - (y1 - y0) * k) / 2;
+  const P = (x, y) => [ox + (x - x0) * k, H - oy - (y - y0) * k];
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = C.panel; ctx.fillRect(0, 0, W, H);
+  const sh = shot, g = sh ? geomFromSettings(sh.s) : geomFromDisp();
+  drawMachine2D(ctx, P, k, g, { dpr, detail: true, beta: sh ? sh.beta : disp.armB, ghost: sh ? null : disp.pullB, ball: sh ? sh.ballInCup : true, twang: sh ? sh.twang : 0, pinFlash: sh ? sh.pinFlash : 0, trail: sh ? sh.trailBetas : null });
+  if (sh && sh.flying && sh.ballPos && sh.ballPos.x < x1 + 0.05) drawBall2D(ctx, P, k, sh.ballPos, sh.s.ball, dpr, 2);
+}
+
+// ===================== Boot =====================
+function start(data) {
+  load();
+  if (data && data.challenge && Array.isArray(data.challenge.targets)) state.challenge = data.challenge;
+  readColors();
+  bindControls();
+  syncControls();
+  snapDisp();
+  renderModeNote();
+  if (canFire()) {
+    const r = shoot(state.s, false);
+    state.last = { res: r, s: { ...state.s }, demo: true, run: null, rest: null };
+    if (r.path) state.last.rest = buildLanding(r, state.s, false).pts.slice(-1)[0];
+  }
+  init3D();
+  renderReadout(false); renderLog(); renderChallenge(); updateStats(); validate();
+  drawAll();
+  if (window.ResizeObserver) { const ro = new ResizeObserver(redrawIdle); ro.observe($('range')); ro.observe($('close')); }
+  else window.addEventListener('resize', redrawIdle);
+  const refresh = () => { readColors(); if (T3.ok) applyTheme3D(); redrawIdle(); };
+  if (window.matchMedia) { const mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', refresh); }
+  new MutationObserver(refresh).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (T3.ok) redrawTex(T3.tex.prot); redrawIdle(); });
+}
+const hot = window.claude && window.claude.hot;
+try { if (hot && typeof hot.snapshot === 'function') hot.snapshot(() => ({ challenge: state.challenge })); } catch (e) { /* ignore */ }
+if (hot && typeof hot.ready === 'function') hot.ready(start); else start((hot && hot.data) || {});
+</script>

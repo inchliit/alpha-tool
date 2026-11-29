@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: mangonel-lab
+    runtime: static
+    buildCommand: node build.mjs
+    staticPublishPath: ./site

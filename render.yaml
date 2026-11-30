@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: mangonel-lab
+    name: alpha-tool
     runtime: static
     buildCommand: node build.mjs
     staticPublishPath: ./site
